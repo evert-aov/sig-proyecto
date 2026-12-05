@@ -34,18 +34,6 @@
     <span>Ruta accesible sin gradas</span>
   </label>
 
-  <label class="field">
-    <span>Radio de detección seguridad/salud: <strong class="mono">{{ radioM() }} m</strong></span>
-    <input
-      type="range"
-      min="15"
-      max="150"
-      step="5"
-      [ngModel]="radioM()"
-      (ngModelChange)="cambiarRadio.emit(+$event)"
-    />
-  </label>
-
   <div class="actions">
     <button type="button" class="btn-calc" [disabled]="calculando()" (click)="calcular.emit()">
       {{ calculando() ? 'Calculando...' : 'Calcular ruta' }}

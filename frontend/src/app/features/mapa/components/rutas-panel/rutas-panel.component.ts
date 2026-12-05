@@ -15,7 +15,6 @@ export class RutasPanelComponent {
   readonly destino = input<PuntoRuta | null>(null);
   readonly centros = input<CentroInterno[]>([]);
   readonly soloAccesible = input(false);
-  readonly radioM = input(50);
   readonly seleccionandoEnMapa = input(false);
   readonly calculando = input(false);
   readonly ruta = input<RutaCalculada | null>(null);
@@ -26,7 +25,6 @@ export class RutasPanelComponent {
   readonly activarSeleccionMapa = output<void>();
   readonly seleccionarCentroDestino = output<CentroInterno>();
   readonly cambiarAccesible = output<boolean>();
-  readonly cambiarRadio = output<number>();
   readonly calcular = output<void>();
   readonly limpiar = output<void>();
 
