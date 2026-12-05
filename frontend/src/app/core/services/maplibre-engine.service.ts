@@ -106,7 +106,9 @@ export class MaplibreEngineService {
 
     map.on('click', (ev) => {
       const centroFeatures = map.queryRenderedFeatures(ev.point, {
-        layers: ['centros-internos-circle'],
+        layers: ['centros-internos-circle', 'consulta-centros-pin'].filter((id) =>
+          Boolean(map.getLayer(id)),
+        ),
       });
       if (centroFeatures && centroFeatures.length > 0) {
         return;
@@ -149,6 +151,9 @@ export class MaplibreEngineService {
       'ruta',
       'ruta-extremos',
       'ruta-seguridad',
+      'consulta-area',
+      'consulta-centros',
+      'consulta-origen',
       'usuario',
     ];
 
@@ -297,6 +302,28 @@ export class MaplibreEngineService {
       paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.14 },
     });
 
+    // 5b. Área de consulta espacial por rango (ST_DWithin)
+    this.map.addLayer({
+      id: 'consulta-area-fill',
+      type: 'fill',
+      source: 'consulta-area',
+      paint: {
+        'fill-color': '#0ea5e9',
+        'fill-opacity': 0.18,
+      },
+    });
+
+    this.map.addLayer({
+      id: 'consulta-area-line',
+      type: 'line',
+      source: 'consulta-area',
+      paint: {
+        'line-color': '#0284c7',
+        'line-width': 2.5,
+        'line-dasharray': [4, 2],
+      },
+    });
+
     this.map.addLayer({
       id: 'ruta-line',
       type: 'line',
@@ -360,7 +387,63 @@ export class MaplibreEngineService {
       },
     });
 
-    // 8b. Centro Interno seleccionado (halo azul + pin central)
+    // 8b. Centros Internos resaltados dentro del área de consulta espacial
+    this.map.addLayer({
+      id: 'consulta-centros-halo',
+      type: 'circle',
+      source: 'consulta-centros',
+      paint: {
+        'circle-radius': 15,
+        'circle-color': '#10b981',
+        'circle-opacity': 0.32,
+        'circle-stroke-width': 2.5,
+        'circle-stroke-color': '#047857',
+      },
+    });
+
+    this.map.addLayer({
+      id: 'consulta-centros-pin',
+      type: 'circle',
+      source: 'consulta-centros',
+      paint: {
+        'circle-radius': 8,
+        'circle-color': '#10b981',
+        'circle-stroke-width': 2.5,
+        'circle-stroke-color': '#ffffff',
+      },
+    });
+
+    // 8c. Punto de origen / centroide de consulta espacial
+    this.map.addLayer({
+      id: 'consulta-origen-pin',
+      type: 'circle',
+      source: 'consulta-origen',
+      paint: {
+        'circle-radius': 7.5,
+        'circle-color': '#0284c7',
+        'circle-stroke-width': 3,
+        'circle-stroke-color': '#ffffff',
+      },
+    });
+
+    this.map.addLayer({
+      id: 'consulta-origen-label',
+      type: 'symbol',
+      source: 'consulta-origen',
+      layout: {
+        'text-field': ['get', 'etiqueta'],
+        'text-size': 11,
+        'text-font': ['Noto Sans Bold'],
+        'text-offset': [0, -1.6],
+      },
+      paint: {
+        'text-color': '#0369a1',
+        'text-halo-color': '#ffffff',
+        'text-halo-width': 1.8,
+      },
+    });
+
+    // 8d. Centro Interno seleccionado (halo azul + pin central)
     this.map.addLayer({
       id: 'centro-seleccionado-halo',
       type: 'circle',
@@ -386,16 +469,33 @@ export class MaplibreEngineService {
       },
     });
 
-    // 8c. Extremos de ruta (Inicio / Destino)
+    // 8c. Extremos de ruta (Inicio: círculo verde / Destino: pin morado con estrella)
+    this.registrarIconoDestino();
+
     this.map.addLayer({
       id: 'ruta-extremos-circle',
       type: 'circle',
       source: 'ruta-extremos',
+      filter: ['==', ['get', 'rol'], 'origen'],
       paint: {
         'circle-radius': 9,
-        'circle-color': ['case', ['==', ['get', 'rol'], 'origen'], '#16a34a', '#dc2626'],
+        'circle-color': '#16a34a',
         'circle-stroke-width': 3,
         'circle-stroke-color': '#ffffff',
+      },
+    });
+
+    this.map.addLayer({
+      id: 'ruta-destino-pin',
+      type: 'symbol',
+      source: 'ruta-extremos',
+      filter: ['==', ['get', 'rol'], 'destino'],
+      layout: {
+        'icon-image': 'destino-pin',
+        'icon-size': 1,
+        'icon-anchor': 'bottom',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
       },
     });
 
@@ -407,10 +507,16 @@ export class MaplibreEngineService {
         'text-field': ['get', 'etiqueta'],
         'text-size': 11,
         'text-font': ['Noto Sans Bold'],
-        'text-offset': [0, -1.5],
+        'text-offset': [
+          'case',
+          ['==', ['get', 'rol'], 'destino'],
+          ['literal', [0, -3.3]],
+          ['literal', [0, -1.5]],
+        ],
+        'text-allow-overlap': true,
       },
       paint: {
-        'text-color': '#0f172a',
+        'text-color': ['case', ['==', ['get', 'rol'], 'destino'], '#5b21b6', '#15803d'],
         'text-halo-color': '#ffffff',
         'text-halo-width': 1.8,
       },
@@ -440,12 +546,21 @@ export class MaplibreEngineService {
       },
     });
 
-    this.map.on('mouseenter', 'centros-internos-circle', () => {
-      if (this.map) this.map.getCanvas().style.cursor = 'pointer';
-    });
-    this.map.on('mouseleave', 'centros-internos-circle', () => {
-      if (this.map) this.map.getCanvas().style.cursor = '';
-    });
+    for (const layerId of ['centros-internos-circle', 'consulta-centros-pin']) {
+      this.map.on('mouseenter', layerId, () => {
+        if (this.map) this.map.getCanvas().style.cursor = 'pointer';
+      });
+      this.map.on('mouseleave', layerId, () => {
+        if (this.map) this.map.getCanvas().style.cursor = '';
+      });
+      this.map.on('click', layerId, (ev) => {
+        const feat = ev.features?.[0];
+        const codigo = feat?.properties?.['codigo'] as string | undefined;
+        if (codigo) {
+          callbacks.onCentroClick(codigo);
+        }
+      });
+    }
 
     for (const layerId of ['edificios-fill-2d', 'edificios-extrusion-3d']) {
       this.map.on('mouseenter', layerId, () => {
@@ -455,14 +570,6 @@ export class MaplibreEngineService {
         if (this.map) this.map.getCanvas().style.cursor = '';
       });
     }
-
-    this.map.on('click', 'centros-internos-circle', (ev) => {
-      const feat = ev.features?.[0];
-      const codigo = feat?.properties?.['codigo'] as string | undefined;
-      if (codigo) {
-        callbacks.onCentroClick(codigo);
-      }
-    });
   }
 
   actualizarFuente<TProps = Record<string, unknown>>(
@@ -579,6 +686,61 @@ export class MaplibreEngineService {
     this.mapaCargado = false;
     this.map?.remove();
     this.map = null;
+  }
+
+  private registrarIconoDestino(): void {
+    if (!this.map || this.map.hasImage('destino-pin')) return;
+
+    const width = 64;
+    const height = 76;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const cx = width / 2;
+    const cy = 26;
+    const r = 20;
+
+    // Sombra sutil en la base del pin
+    ctx.beginPath();
+    ctx.ellipse(cx, height - 4, 10, 3.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.fill();
+
+    // Silueta tipo gota/marcador (pin clásico de destino)
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI * 0.82, Math.PI * 0.18, false);
+    ctx.quadraticCurveTo(cx + 12, 48, cx, height - 5);
+    ctx.quadraticCurveTo(cx - 12, 48, cx - r * Math.cos(Math.PI * 0.18), cy + r * Math.sin(Math.PI * 0.18));
+    ctx.closePath();
+
+    ctx.fillStyle = '#7c3aed';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    // Estrella blanca de 5 puntas en el centro del pin
+    const spikes = 5;
+    const outerR = 10.5;
+    const innerR = 4.6;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const radius = i % 2 === 0 ? outerR : innerR;
+      const angle = (i * Math.PI) / spikes - Math.PI / 2;
+      const x = cx + Math.cos(angle) * radius;
+      const y = cy + Math.sin(angle) * radius;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    const imageData = ctx.getImageData(0, 0, width, height);
+    this.map.addImage('destino-pin', imageData, { pixelRatio: 2 });
   }
 
   private mostrarPopupEdificio(

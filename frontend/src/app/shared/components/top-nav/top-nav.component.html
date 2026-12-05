@@ -31,6 +31,9 @@
   </nav>
 
   <div class="topnav__status">
+    <span class="geo-badge" title="Sistema de referencia espacial y unidades de medición del SIG">
+      Datum: <strong>WGS 84</strong> (EPSG:4326) · <strong>Sistema Métrico (m / m²)</strong>
+    </span>
     @if (auth.autenticado()) {
       <span class="status-pill status-pill--auth">Admin</span>
     } @else {
