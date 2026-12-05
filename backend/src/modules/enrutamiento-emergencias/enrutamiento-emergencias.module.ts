@@ -6,5 +6,6 @@ import { RutasService } from './services/rutas.service';
 @Module({
   controllers: [RutasController],
   providers: [RutasService, RutasRepository],
+  exports: [RutasService],
 })
 export class EnrutamientoEmergenciasModule {}

@@ -35,6 +35,11 @@ import { ConsultaEspacialRepository } from './repositories/consulta-espacial.rep
     ConsultaCentrosRepository,
     ConsultaEspacialRepository,
   ],
-  exports: [ConsultaCentrosRepository],
+  exports: [
+    ConsultaCentrosRepository,
+    ConsultaCentrosService,
+    ConsultaEspacialService,
+    CatalogoService,
+  ],
 })
 export class MapaConsultaEspacialModule {}
