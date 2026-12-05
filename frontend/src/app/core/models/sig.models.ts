@@ -303,3 +303,43 @@ export interface LoginResponse {
   accessToken: string;
   usuario: AuthUsuario;
 }
+
+export interface EstadoAgenteIA {
+  disponible: boolean;
+  modelo: string;
+  proveedor: 'vertex' | 'gemini';
+}
+
+export interface AccionMapaAgente {
+  tipo: 'rango_punto' | 'rango_facultad' | 'enfocar_ci' | 'trazar_ruta';
+  lon?: number;
+  lat?: number;
+  radioM?: number;
+  etiqueta?: string;
+  facultadId?: number;
+  codigoCi?: string;
+  soloAccesible?: boolean;
+  centros?: Array<{
+    id: number;
+    codigo: string;
+    nombre: string;
+    distanciaM: number;
+    lon: number;
+    lat: number;
+  }>;
+}
+
+export interface RespuestaAgenteIA {
+  respuesta: string;
+  modelo: string;
+  proveedor: 'vertex' | 'gemini';
+  herramientasUsadas: string[];
+  centrosMencionados: Array<{
+    codigo: string;
+    nombre: string;
+    facultadSigla: string | null;
+    lon: number;
+    lat: number;
+  }>;
+  accionMapa: AccionMapaAgente | null;
+}

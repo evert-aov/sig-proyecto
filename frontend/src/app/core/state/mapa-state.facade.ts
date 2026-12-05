@@ -259,6 +259,18 @@ export class MapaStateFacade {
     this.limpiarCapasConsulta();
   }
 
+  mostrarResultadoRangoEnMapa(
+    lon: number,
+    lat: number,
+    radioM: number,
+    etiqueta: string,
+    centros: Array<{ id: number; codigo: string; nombre: string; distanciaM: number; lon: number; lat: number }>,
+  ): void {
+    this.dibujarAreaYCentrosConsulta(lon, lat, radioM, etiqueta, centros);
+    const zoom = radioM <= 150 ? 17.5 : radioM <= 350 ? 16.5 : 15.6;
+    this.mapEngine.volarA(lon, lat, zoom);
+  }
+
   private dibujarAreaYCentrosConsulta(
     lon: number,
     lat: number,

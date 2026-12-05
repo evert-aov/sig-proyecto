@@ -1,10 +1,11 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { CentroInterno } from '../../../../core/models/sig.models';
+import { AccionMapaAgente, CentroInterno } from '../../../../core/models/sig.models';
 import { GeolocationService } from '../../../../core/services/geolocation.service';
 import { MaplibreEngineService } from '../../../../core/services/maplibre-engine.service';
 import { MapaStateFacade } from '../../../../core/state/mapa-state.facade';
 import { RutasStateFacade } from '../../../../core/state/rutas-state.facade';
+import { AsistentePanelComponent } from '../../components/asistente-panel/asistente-panel.component';
 import { CentroDetalleComponent } from '../../components/centro-detalle/centro-detalle.component';
 import { ConsultasPanelComponent } from '../../components/consultas-panel/consultas-panel.component';
 import { FiltrosPanelComponent } from '../../components/filtros-panel/filtros-panel.component';
@@ -23,6 +24,7 @@ type TabSidebar = 'centros' | 'rutas' | 'consultas' | 'leyenda';
     CentroDetalleComponent,
     RutasPanelComponent,
     ConsultasPanelComponent,
+    AsistentePanelComponent,
     LeyendaPanelComponent,
   ],
   templateUrl: './mapa-page.component.html',
@@ -37,7 +39,17 @@ export class MapaPageComponent implements OnInit {
 
   readonly tabActiva = signal<TabSidebar>('centros');
   readonly panelMovilAbierto = signal(false);
+  readonly iaAbierta = signal(false);
+  readonly iaExpandida = signal(false);
   readonly estadoUbicacion = signal<string | null>(null);
+
+  toggleIa(): void {
+    this.iaAbierta.update((v) => !v);
+  }
+
+  toggleIaExpandida(): void {
+    this.iaExpandida.update((v) => !v);
+  }
 
   ngOnInit(): void {
     void this.mapaState.cargarCatalogosIniciales();
@@ -128,6 +140,44 @@ export class MapaPageComponent implements OnInit {
     if (next) {
       this.rutasState.seleccionandoEnMapa.set(false);
       this.panelMovilAbierto.set(false);
+    }
+  }
+
+  onAccionMapaAgente(accion: AccionMapaAgente): void {
+    if (accion.tipo === 'enfocar_ci' && accion.codigoCi) {
+      void this.mapaState.seleccionarCentro(accion.codigoCi, true);
+      return;
+    }
+
+    if (
+      (accion.tipo === 'rango_punto' || accion.tipo === 'rango_facultad') &&
+      accion.lon != null &&
+      accion.lat != null &&
+      accion.radioM != null
+    ) {
+      this.mapaState.mostrarResultadoRangoEnMapa(
+        accion.lon,
+        accion.lat,
+        accion.radioM,
+        accion.etiqueta ?? `Rango ${accion.radioM} m`,
+        accion.centros ?? [],
+      );
+      return;
+    }
+
+    if (accion.tipo === 'trazar_ruta' && accion.codigoCi) {
+      const ci = this.mapaState.centrosInternos().find((c) => c.codigo === accion.codigoCi);
+      if (ci) {
+        if (accion.lon != null && accion.lat != null) {
+          this.rutasState.establecerOrigenCoordenada(
+            accion.lon,
+            accion.lat,
+            accion.etiqueta ?? this.rutasState.origen().etiqueta,
+          );
+        }
+        this.rutasState.soloAccesible.set(Boolean(accion.soloAccesible));
+        void this.rutasState.trazarHaciaCentro(ci);
+      }
     }
   }
 }

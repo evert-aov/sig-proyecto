@@ -129,6 +129,34 @@
         (trazarRuta)="onTrazarRutaACentro($event)"
       />
     }
+
+    @if (iaAbierta()) {
+      <div class="ia-floating-panel" [class.is-expanded]="iaExpandida()">
+        <app-asistente-panel
+          [origenActual]="rutasState.origen()"
+          [expandido]="iaExpandida()"
+          (seleccionarCentro)="onCentroClick($event)"
+          (accionMapa)="onAccionMapaAgente($event)"
+          (toggleExpandir)="toggleIaExpandida()"
+          (cerrar)="iaAbierta.set(false)"
+        />
+      </div>
+    }
+
+    <button
+      type="button"
+      class="ia-fab"
+      [class.is-open]="iaAbierta()"
+      (click)="toggleIa()"
+      [attr.aria-expanded]="iaAbierta()"
+      title="Abrir Asistente IA (Gemini / Vertex AI)"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+        <path d="M19 3l.7 1.8L21.5 5.5l-1.8.7L19 8l-.7-1.8-1.8-.7 1.8-.7L19 3z" />
+      </svg>
+      <span>{{ iaAbierta() ? 'Cerrar IA' : 'Asistente IA' }}</span>
+    </button>
   </section>
 
   <nav class="mobile-dock" aria-label="Paneles del mapa">

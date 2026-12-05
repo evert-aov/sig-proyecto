@@ -1,0 +1,100 @@
+<section class="ia-panel">
+  <header class="ia-head">
+    <div class="ia-head__info">
+      <strong>Asistente SIG · Gemini</strong>
+      @if (estado(); as est) {
+        <span class="ia-pill" [class.is-ok]="est.disponible">
+          {{ est.disponible ? (est.proveedor === 'vertex' ? 'Vertex AI' : 'Gemini') + ' · ' + est.modelo : 'Sin API Key' }}
+        </span>
+      }
+    </div>
+    <div class="ia-head__actions">
+      <button
+        type="button"
+        class="ia-btn-icon"
+        (click)="toggleExpandir.emit()"
+        [title]="expandido() ? 'Reducir ventana' : 'Ampliar ventana'"
+        [attr.aria-label]="expandido() ? 'Reducir ventana' : 'Ampliar ventana'"
+      >
+        {{ expandido() ? '⤡' : '⤢' }}
+      </button>
+      <button type="button" class="ia-clear" (click)="limpiarChat()" title="Reiniciar conversación">
+        Limpiar
+      </button>
+      <button type="button" class="ia-close" (click)="cerrar.emit()" title="Cerrar asistente" aria-label="Cerrar asistente">
+        ✕
+      </button>
+    </div>
+  </header>
+
+  @if (estado() && !estado()!.disponible) {
+    <div class="ia-warn">
+      Configura <code>GEMINI_API_KEY</code> en el backend para activar las consultas con Vertex AI / Gemini.
+    </div>
+  }
+
+  @if (mensajes().length <= 1) {
+    <div class="ia-suggestions">
+      @for (s of sugerencias; track s) {
+        <button type="button" [disabled]="cargando()" (click)="usarSugerencia(s)">
+          {{ s }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="ia-messages" #messagesContainer>
+    @for (msg of mensajes(); track msg.id) {
+      <article
+        class="ia-msg"
+        [class.ia-msg--user]="msg.rol === 'user'"
+        [class.ia-msg--model]="msg.rol === 'model'"
+        [class.ia-msg--error]="msg.esError"
+      >
+        @if (msg.rol === 'user') {
+          <div class="ia-msg__body">{{ msg.texto }}</div>
+        } @else {
+          <div class="ia-msg__body ia-msg__md" [innerHTML]="renderizarMarkdown(msg.texto)"></div>
+        }
+
+        @if (msg.herramientas && msg.herramientas.length > 0) {
+          <div class="ia-msg__tools">
+            @for (h of msg.herramientas; track h) {
+              <span>{{ etiquetaHerramienta(h) }}</span>
+            }
+          </div>
+        }
+
+        @if (msg.centros && msg.centros.length > 0) {
+          <div class="ia-msg__centros">
+            @for (ci of msg.centros; track ci.codigo) {
+              <button type="button" (click)="seleccionarCentro.emit(ci.codigo)">
+                {{ ci.codigo }} · {{ ci.nombre }}
+              </button>
+            }
+          </div>
+        }
+      </article>
+    }
+
+    @if (cargando()) {
+      <article class="ia-msg ia-msg--model ia-msg--loading">
+        Consultando Gemini y PostGIS...
+      </article>
+    }
+  </div>
+
+  <form class="ia-form" (ngSubmit)="enviar()">
+    <input
+      type="text"
+      name="preguntaIa"
+      [(ngModel)]="textoInput"
+      [disabled]="cargando()"
+      placeholder="Pregunta sobre Centros Internos, rangos o rutas..."
+      autocomplete="off"
+    />
+    <button type="submit" [disabled]="cargando() || !textoInput.trim()">
+      Enviar
+    </button>
+  </form>
+</section>

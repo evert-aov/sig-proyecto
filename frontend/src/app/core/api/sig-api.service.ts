@@ -11,12 +11,14 @@ import {
   ConsultaRangoResponse,
   EdificioResumen,
   EstadisticasCentrosResponse,
+  EstadoAgenteIA,
   Facultad,
   FotoResumen,
   GeoJsonFeatureCollection,
   LeyendaItem,
   LoginResponse,
   QaTopologica,
+  RespuestaAgenteIA,
   ResumenSuperficieSede,
   RutaCalculada,
   Sede,
@@ -200,5 +202,17 @@ export class SigApiService {
 
   obtenerPerfil(): Observable<AuthUsuario> {
     return this.http.get<AuthUsuario>(`${this.base}/auth/perfil`);
+  }
+
+  obtenerEstadoAgenteIA(): Observable<EstadoAgenteIA> {
+    return this.http.get<EstadoAgenteIA>(`${this.base}/asistente/estado`);
+  }
+
+  consultarAgenteIA(payload: {
+    mensaje: string;
+    historial?: Array<{ rol: 'user' | 'model'; texto: string }>;
+    origen?: { lon: number; lat: number; etiqueta?: string };
+  }): Observable<RespuestaAgenteIA> {
+    return this.http.post<RespuestaAgenteIA>(`${this.base}/asistente/consultar`, payload);
   }
 }
