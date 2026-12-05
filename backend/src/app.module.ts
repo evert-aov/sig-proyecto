@@ -1,14 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { buildTypeOrmOptions } from './infrastructure/config/typeorm.config';
-import {
-  CapasModule,
-  CatalogoModule,
-  CentrosInternosModule,
-  EspacialModule,
-  FotosYAuthModule,
-} from './presentation/modules/feature.modules';
+import { buildTypeOrmOptions } from './config/typeorm.config';
+import { SeguridadAutenticacionModule } from './modules/seguridad-autenticacion/seguridad-autenticacion.module';
+import { MapaConsultaEspacialModule } from './modules/mapa-consulta-espacial/mapa-consulta-espacial.module';
+import { EnrutamientoEmergenciasModule } from './modules/enrutamiento-emergencias/enrutamiento-emergencias.module';
+import { AdministracionIntegridadEspacialModule } from './modules/administracion-integridad-espacial/administracion-integridad-espacial.module';
 
 @Module({
   imports: [
@@ -16,11 +13,10 @@ import {
     TypeOrmModule.forRootAsync({
       useFactory: () => buildTypeOrmOptions(),
     }),
-    CapasModule,
-    CentrosInternosModule,
-    CatalogoModule,
-    EspacialModule,
-    FotosYAuthModule,
+    SeguridadAutenticacionModule,
+    MapaConsultaEspacialModule,
+    EnrutamientoEmergenciasModule,
+    AdministracionIntegridadEspacialModule,
   ],
 })
 export class AppModule {}
