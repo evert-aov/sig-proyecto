@@ -13,4 +13,9 @@ export class TurfSpatialService {
     if (!buffered) return null;
     return buffered as unknown as GeoJsonFeature;
   }
+
+  crearCirculoRango(lon: number, lat: number, radioM: number): GeoJsonFeature {
+    const circle = turf.circle([lon, lat], radioM, { steps: 72, units: 'meters' });
+    return circle as unknown as GeoJsonFeature;
+  }
 }

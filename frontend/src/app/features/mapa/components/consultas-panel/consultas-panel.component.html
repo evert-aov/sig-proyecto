@@ -1,0 +1,178 @@
+<div class="consultas-panel">
+  @if (consultaRango || consultaRangoFacultad) {
+    <button type="button" class="btn-limpiar" (click)="limpiarMapa.emit()">
+      Limpiar área y puntos resaltados en el mapa
+    </button>
+  }
+
+  @if (estadisticas; as stats) {
+    <section class="bloque">
+      <h3>Centros Internos en el Sistema</h3>
+      <div class="kpi-row">
+        <div class="kpi-mini">
+          <span>Total CI</span>
+          <strong class="mono">{{ stats.totalCentrosInternos }}</strong>
+        </div>
+        <div class="kpi-mini">
+          <span>Facultades</span>
+          <strong class="mono">{{ stats.totalFacultadesConCentros }}</strong>
+        </div>
+        <div class="kpi-mini">
+          <span>Accesibles</span>
+          <strong class="mono">{{ stats.totalAccesibles }}</strong>
+        </div>
+      </div>
+      <div class="chips-fac">
+        @for (f of stats.porFacultad; track f.facultadNombre) {
+          <span class="chip">
+            <strong>{{ f.facultadSigla || f.facultadNombre }}</strong>: <span class="mono">{{ f.cantidad }}</span>
+          </span>
+        }
+      </div>
+    </section>
+  }
+
+  <section class="bloque">
+    <h3>CI dentro de un rango (metros)</h3>
+    <p class="sub">Busca Centros Internos a menos de <strong>X metros</strong> desde un punto.</p>
+
+    <div class="campo">
+      <label for="ref-consulta">Punto de referencia</label>
+      <select
+        id="ref-consulta"
+        [ngModel]="referencia"
+        (ngModelChange)="onReferenciaChange($event)"
+      >
+        <option value="entrada_cu">Entrada Oeste CU (Av. Busch)</option>
+        <option value="entrada_campus">Entrada Principal Campus (2do Anillo)</option>
+        @for (c of centros; track c.id) {
+          <option [value]="c.codigo">{{ c.codigo }} — {{ c.nombre }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="acciones-origen">
+      <button
+        type="button"
+        class="btn-sec"
+        [class.is-active]="seleccionandoPunto"
+        (click)="activarSeleccionMapa.emit()"
+      >
+        {{ seleccionandoPunto ? 'Haz clic en el mapa…' : 'Elegir punto en mapa' }}
+      </button>
+      <span class="coord-pill mono">
+        {{ puntoConsulta.lat | number: '1.4-4' }}, {{ puntoConsulta.lon | number: '1.4-4' }}
+      </span>
+    </div>
+
+    <div class="fila-rango">
+      <div class="campo">
+        <label for="radio-punto">Rango (m)</label>
+        <input
+          id="radio-punto"
+          type="number"
+          min="10"
+          max="10000"
+          step="25"
+          [(ngModel)]="radioPuntoM"
+          class="mono"
+        />
+      </div>
+      <button
+        type="button"
+        class="btn-prim"
+        [disabled]="cargandoRango"
+        (click)="onBuscarPorRango()"
+      >
+        {{ cargandoRango ? 'Buscando…' : 'Consultar' }}
+      </button>
+    </div>
+
+    @if (consultaRango; as res) {
+      <div class="resumen-bar">
+        <strong>{{ res.cantidad }} {{ res.cantidad === 1 ? 'CI encontrado' : 'CI encontrados' }}</strong>
+        <span class="mono">≤ {{ res.radioM }} m</span>
+      </div>
+      <ul class="lista-res">
+        @for (c of res.centros; track c.id) {
+          <li>
+            <button type="button" (click)="seleccionarCentro.emit(c.codigo)">
+              <span class="item-main">
+                <strong>{{ c.nombre }}</strong>
+                <small>{{ c.facultadSigla || 'UAGRM' }} · {{ c.edificioCodigo || c.sedeCodigo }}</small>
+              </span>
+              <span class="dist mono">{{ c.distanciaM | number: '1.0-1' }} m</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="vacio">Ningún Centro Interno dentro de {{ res.radioM }} m.</li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="bloque">
+    <h3>CI en rango desde una Facultad</h3>
+    <p class="sub">Cuenta cuántos Centros Internos hay a <strong>X metros</strong> de la facultad elegida.</p>
+
+    <div class="campo">
+      <label for="fac-consulta">Facultad</label>
+      <select id="fac-consulta" [(ngModel)]="facultadId">
+        <option [ngValue]="null">Seleccione facultad…</option>
+        @for (f of facultades; track f.id) {
+          @if (f.totalCentrosInternos > 0) {
+            <option [ngValue]="f.id">{{ f.sigla || f.codigo }} — {{ f.nombre }} ({{ f.totalCentrosInternos }})</option>
+          }
+        }
+      </select>
+    </div>
+
+    <div class="fila-rango">
+      <div class="campo">
+        <label for="radio-fac">Rango (m)</label>
+        <input
+          id="radio-fac"
+          type="number"
+          min="10"
+          max="10000"
+          step="25"
+          [(ngModel)]="radioFacultadM"
+          class="mono"
+        />
+      </div>
+      <button
+        type="button"
+        class="btn-prim"
+        [disabled]="cargandoRangoFacultad"
+        (click)="onBuscarPorFacultad()"
+      >
+        {{ cargandoRangoFacultad ? 'Buscando…' : 'Consultar' }}
+      </button>
+    </div>
+
+    @if (consultaRangoFacultad; as rf) {
+      <div class="resumen-bar">
+        <strong>{{ rf.cantidad }} CI en ≤ {{ rf.radioM }} m</strong>
+        <span class="mono">{{ rf.cantidadPropios }} propios · {{ rf.cantidadOtrasFacultades }} otras</span>
+      </div>
+      <ul class="lista-res">
+        @for (c of rf.centros; track c.id) {
+          <li>
+            <button type="button" (click)="seleccionarCentro.emit(c.codigo)">
+              <span class="item-main">
+                <strong>{{ c.nombre }}</strong>
+                <small>
+                  {{ c.facultadSigla || 'UAGRM' }}
+                  @if (c.esMismaFacultad) { · misma facultad }
+                </small>
+              </span>
+              <span class="dist mono">{{ c.distanciaM | number: '1.0-1' }} m</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="vacio">Ningún Centro Interno dentro de {{ rf.radioM }} m.</li>
+        }
+      </ul>
+    }
+  </section>
+</div>

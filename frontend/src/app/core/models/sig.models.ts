@@ -200,6 +200,76 @@ export interface ResumenSuperficieSede {
   totalCentrosInternos: number;
 }
 
+export interface AmbienteEnSedeProps {
+  id: number;
+  codigo: string;
+  nombre: string;
+  tipo_codigo: string;
+  color: string;
+  facultad_nombre: string | null;
+  edificio_codigo: string | null;
+  sede_codigo: string;
+}
+
+export interface CentroEnRangoItem {
+  id: number;
+  codigo: string;
+  nombre: string;
+  facultadId: number | null;
+  facultadSigla: string | null;
+  facultadNombre: string | null;
+  edificioCodigo: string | null;
+  edificioNombre: string | null;
+  sedeCodigo: string | null;
+  piso: number;
+  llegadaSinEscaleras: boolean;
+  distanciaM: number;
+  esMismaFacultad?: boolean;
+  lon: number;
+  lat: number;
+}
+
+export interface ConsultaRangoResponse {
+  origen: { lon: number; lat: number };
+  radioM: number;
+  cantidad: number;
+  centros: CentroEnRangoItem[];
+}
+
+export interface ConsultaRangoFacultadResponse {
+  facultad: {
+    id: number;
+    codigo: string;
+    sigla: string | null;
+    nombre: string;
+    centroideLon: number;
+    centroideLat: number;
+  };
+  radioM: number;
+  cantidad: number;
+  cantidadPropios: number;
+  cantidadOtrasFacultades: number;
+  centros: CentroEnRangoItem[];
+}
+
+export interface EstadisticasCentrosResponse {
+  totalCentrosInternos: number;
+  totalFacultadesConCentros: number;
+  totalAccesibles: number;
+  porFacultad: Array<{
+    facultadId: number | null;
+    facultadCodigo: string | null;
+    facultadSigla: string | null;
+    facultadNombre: string;
+    cantidad: number;
+  }>;
+  porSede: Array<{
+    sedeCodigo: string;
+    sedeNombre: string;
+    cantidad: number;
+  }>;
+}
+
 export interface QaTopologica {
   ambientesFueraDeEdificio: Array<{
     id: number;

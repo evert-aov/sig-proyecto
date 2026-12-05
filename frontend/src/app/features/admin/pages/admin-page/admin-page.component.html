@@ -6,7 +6,7 @@
     </div>
 
     @if (auth.autenticado()) {
-      <button class="btn-outline" (click)="auth.logout(); cerrarCentro(); tab.set('centros')">Cerrar sesión</button>
+      <button class="btn-outline" (click)="auth.logout(); cerrarCentro(); admin.limpiarAmbientesEnSede(); tab.set('centros')">Cerrar sesión</button>
     } @else {
       <button class="btn-outline" [attr.aria-expanded]="mostrarAcceso" (click)="mostrarAcceso = !mostrarAcceso">Iniciar sesión</button>
     }
@@ -39,7 +39,7 @@
         Edificios ({{ admin.edificios().length }})
       </button>
       <button type="button" [class.is-active]="tab() === 'superficies'" (click)="tab.set('superficies')">
-        Superficies (m²)
+        Superficies y Consultas
       </button>
       <button type="button" [class.is-active]="tab() === 'qa'" (click)="tab.set('qa')">
         QA Topológica
@@ -346,42 +346,293 @@
     }
 
     @case ('superficies') {
-      <section class="panel">
-        <h2>Tabla de Infraestructura y Superficies Calculadas</h2>
-        <p class="hint">Superficies y longitudes calculadas automáticamente en PostGIS (<code>geography</code>).</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Sede</th>
-                <th>Nombre</th>
-                <th>Sup. Sede (m²)</th>
-                <th>Edificios</th>
-                <th>Sup. Edificios (m²)</th>
-                <th>Áreas</th>
-                <th>Sup. Áreas (m²)</th>
-                <th>Vías (m)</th>
-                <th>Centros</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of admin.resumenEspacial(); track r.sedeCodigo) {
-                <tr>
-                  <td class="mono"><strong>{{ r.sedeCodigo }}</strong></td>
-                  <td>{{ r.sedeNombre }}</td>
-                  <td class="mono">{{ r.superficieSedeM2 | number: '1.1-1' }}</td>
-                  <td class="mono">{{ r.totalEdificios }}</td>
-                  <td class="mono">{{ r.superficieEdificiosM2 | number: '1.1-1' }}</td>
-                  <td class="mono">{{ r.totalAreas }}</td>
-                  <td class="mono">{{ r.superficieAreasM2 | number: '1.1-1' }}</td>
-                  <td class="mono">{{ r.longitudViasM | number: '1.1-1' }}</td>
-                  <td class="mono"><strong>{{ r.totalCentrosInternos }}</strong></td>
-                </tr>
+      <div class="superficies-stack">
+        @if (admin.estadisticasCentros(); as stats) {
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Resumen de Centros Internos en el Sistema</h2>
+                <p class="hint">Conteo en tiempo real sobre PostGIS (<code>GET /api/espacial/centros-estadisticas</code>).</p>
+              </div>
+            </div>
+            <div class="kpi-strip">
+              <div class="kpi-card">
+                <span class="kpi-label">Total Centros Internos</span>
+                <strong class="kpi-value mono">{{ stats.totalCentrosInternos }}</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Facultades con CI</span>
+                <strong class="kpi-value mono">{{ stats.totalFacultadesConCentros }}</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Llegada sin escaleras</span>
+                <strong class="kpi-value mono">{{ stats.totalAccesibles }}</strong>
+              </div>
+            </div>
+            <div class="chips-resumen">
+              @for (f of stats.porFacultad; track f.facultadNombre) {
+                <span class="chip-stat">
+                  <strong>{{ f.facultadSigla || f.facultadNombre }}</strong>: <span class="mono">{{ f.cantidad }}</span>
+                </span>
               }
-            </tbody>
-          </table>
+            </div>
+          </section>
+        }
+
+        <div class="consultas-grid">
+          <section class="panel">
+            <h3>Centros Internos dentro de un rango (m)</h3>
+            <p class="hint">Consulta espacial <code>ST_DWithin(..., geography, radioM)</code> desde un punto o Centro Interno de referencia.</p>
+            <form (ngSubmit)="onConsultarRango()" class="form-stack">
+              <label>
+                <span>Punto de referencia</span>
+                <select [ngModel]="rangoReferencia" (ngModelChange)="onReferenciaRangoChange($event)" name="rangoReferencia">
+                  <option value="entrada_cu">Entrada Oeste CU (Av. Busch)</option>
+                  <option value="entrada_campus">Entrada Principal Campus (2do Anillo)</option>
+                  @for (c of admin.centros(); track c.id) {
+                    <option [value]="c.codigo">{{ c.codigo }} — {{ c.nombre }}</option>
+                  }
+                </select>
+              </label>
+              <div class="row-3">
+                <label>
+                  <span>Longitud</span>
+                  <input type="number" step="any" [(ngModel)]="rangoLon" name="rangoLon" class="mono" required />
+                </label>
+                <label>
+                  <span>Latitud</span>
+                  <input type="number" step="any" [(ngModel)]="rangoLat" name="rangoLat" class="mono" required />
+                </label>
+                <label>
+                  <span>Radio (m)</span>
+                  <input type="number" min="10" max="10000" step="10" [(ngModel)]="rangoMetros" name="rangoMetros" class="mono" required />
+                </label>
+              </div>
+              <button type="submit" class="btn-primary" [disabled]="admin.cargandoRango()">
+                {{ admin.cargandoRango() ? 'Consultando…' : 'Consultar CI en rango' }}
+              </button>
+            </form>
+
+            @if (admin.consultaRango(); as res) {
+              <div class="resultado-consulta">
+                <div class="readonly-strip">
+                  <span>Encontrados: <strong class="mono">{{ res.cantidad }} CI</strong></span>
+                  <span>Radio: <strong class="mono">{{ res.radioM }} m</strong></span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Código</th>
+                        <th>Centro Interno</th>
+                        <th>Facultad</th>
+                        <th>Distancia</th>
+                        <th>Mapa</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (c of res.centros; track c.id) {
+                        <tr>
+                          <td class="mono"><strong>{{ c.codigo }}</strong></td>
+                          <td>{{ c.nombre }}</td>
+                          <td class="mono">{{ c.facultadSigla || '—' }}</td>
+                          <td class="mono"><strong>{{ c.distanciaM | number: '1.1-1' }} m</strong></td>
+                          <td><a routerLink="/" [queryParams]="{ centro: c.codigo }" class="link-mapa">Ver</a></td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="5" class="empty-cell">No hay Centros Internos dentro de {{ res.radioM }} m.</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          </section>
+
+          <section class="panel">
+            <h3>Centros Internos en rango desde una Facultad</h3>
+            <p class="hint">Calcula el centroide de la facultad y cuenta cuántos CI están dentro del radio <code>X</code> en metros.</p>
+            <form (ngSubmit)="onConsultarRangoFacultad()" class="form-stack">
+              <div class="row-2">
+                <label>
+                  <span>Facultad de origen</span>
+                  <select [(ngModel)]="facultadRangoId" name="facultadRangoId" required>
+                    <option [ngValue]="null">Seleccione una facultad…</option>
+                    @for (f of admin.facultades(); track f.id) {
+                      @if (f.totalCentrosInternos > 0) {
+                        <option [ngValue]="f.id">{{ f.sigla || f.codigo }} — {{ f.nombre }} ({{ f.totalCentrosInternos }})</option>
+                      }
+                    }
+                  </select>
+                </label>
+                <label>
+                  <span>Radio desde facultad (m)</span>
+                  <input type="number" min="10" max="10000" step="10" [(ngModel)]="facultadRangoMetros" name="facultadRangoMetros" class="mono" required />
+                </label>
+              </div>
+              <button type="submit" class="btn-primary" [disabled]="admin.cargandoRangoFacultad()">
+                {{ admin.cargandoRangoFacultad() ? 'Consultando…' : 'Consultar desde facultad' }}
+              </button>
+            </form>
+
+            @if (admin.consultaRangoFacultad(); as rf) {
+              <div class="resultado-consulta">
+                <div class="readonly-strip">
+                  <span>Total en {{ rf.radioM }} m: <strong class="mono">{{ rf.cantidad }} CI</strong></span>
+                  <span>De {{ rf.facultad.sigla || rf.facultad.codigo }}: <strong class="mono">{{ rf.cantidadPropios }}</strong></span>
+                  <span>Otras facultades: <strong class="mono">{{ rf.cantidadOtrasFacultades }}</strong></span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Código</th>
+                        <th>Centro Interno</th>
+                        <th>Facultad</th>
+                        <th>Distancia</th>
+                        <th>Mapa</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (c of rf.centros; track c.id) {
+                        <tr>
+                          <td class="mono"><strong>{{ c.codigo }}</strong></td>
+                          <td>{{ c.nombre }}</td>
+                          <td>
+                            <span class="badge mono" [class.badge--ok]="c.esMismaFacultad" [class.badge--neutral]="!c.esMismaFacultad">
+                              {{ c.facultadSigla || '—' }}
+                            </span>
+                          </td>
+                          <td class="mono"><strong>{{ c.distanciaM | number: '1.1-1' }} m</strong></td>
+                          <td><a routerLink="/" [queryParams]="{ centro: c.codigo }" class="link-mapa">Ver</a></td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="5" class="empty-cell">No hay Centros Internos dentro de {{ rf.radioM }} m de esta facultad.</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          </section>
         </div>
-      </section>
+
+        <section class="panel">
+          <h2>Tabla de Infraestructura y Superficies Calculadas</h2>
+          <p class="hint">Superficies y longitudes calculadas automáticamente en PostGIS (<code>geography</code>). Selecciona una sede para ejecutar la consulta espacial <code>ST_Contains</code>.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sede</th>
+                  <th>Nombre</th>
+                  <th>Sup. Sede (m²)</th>
+                  <th>Edificios</th>
+                  <th>Sup. Edificios (m²)</th>
+                  <th>Áreas</th>
+                  <th>Sup. Áreas (m²)</th>
+                  <th>Vías (m)</th>
+                  <th>Centros</th>
+                  <th>Consulta espacial</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of admin.resumenEspacial(); track r.sedeCodigo) {
+                  <tr [class.is-editing]="admin.sedeConsultaEspacial() === r.sedeCodigo">
+                    <td class="mono"><strong>{{ r.sedeCodigo }}</strong></td>
+                    <td>{{ r.sedeNombre }}</td>
+                    <td class="mono">{{ r.superficieSedeM2 | number: '1.1-1' }}</td>
+                    <td class="mono">{{ r.totalEdificios }}</td>
+                    <td class="mono">{{ r.superficieEdificiosM2 | number: '1.1-1' }}</td>
+                    <td class="mono">{{ r.totalAreas }}</td>
+                    <td class="mono">{{ r.superficieAreasM2 | number: '1.1-1' }}</td>
+                    <td class="mono">{{ r.longitudViasM | number: '1.1-1' }}</td>
+                    <td class="mono"><strong>{{ r.totalCentrosInternos }}</strong></td>
+                    <td>
+                      <button type="button" class="btn-outline" (click)="consultarAmbientesEnSede(r.sedeCodigo)">
+                        Ver ambientes (ST_Contains)
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        @if (admin.sedeConsultaEspacial(); as sedeCodigo) {
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>Ambientes contenidos en sede <span class="mono">{{ sedeCodigo }}</span></h3>
+                <p class="hint">Resultado de <code>GET /api/espacial/dentro-de-sede/{{ sedeCodigo }}</code> mediante <code>ST_Contains(sede.geom, ambiente.geom)</code>.</p>
+              </div>
+              <div class="panel-actions">
+                <span class="badge badge--neutral mono">{{ admin.ambientesEnSede().length }}</span>
+                <button type="button" class="btn-outline" (click)="admin.limpiarAmbientesEnSede()">Cerrar</button>
+              </div>
+            </div>
+
+            @if (admin.cargandoAmbientesSede()) {
+              <p class="hint">Ejecutando consulta espacial ST_Contains en PostGIS…</p>
+            } @else {
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Código</th>
+                      <th>Nombre</th>
+                      <th>Tipo</th>
+                      <th>Edificio</th>
+                      <th>Facultad</th>
+                      <th>Coordenadas (WGS84)</th>
+                      <th>Mapa</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (f of admin.ambientesEnSede(); track f.properties.id) {
+                      <tr>
+                        <td class="mono"><strong>{{ f.properties.codigo }}</strong></td>
+                        <td>{{ f.properties.nombre }}</td>
+                        <td>
+                          <span class="tipo-pill">
+                            <span class="color-dot" [style.background]="f.properties.color"></span>
+                            <span class="mono">{{ f.properties.tipo_codigo }}</span>
+                          </span>
+                        </td>
+                        <td class="mono">{{ f.properties.edificio_codigo || '—' }}</td>
+                        <td>{{ f.properties.facultad_nombre || '—' }}</td>
+                        <td class="mono">
+                          @if (f.geometry.type === 'Point') {
+                            {{ f.geometry.coordinates[1] | number: '1.5-5' }}, {{ f.geometry.coordinates[0] | number: '1.5-5' }}
+                          } @else {
+                            —
+                          }
+                        </td>
+                        <td>
+                          @if (f.properties.tipo_codigo === 'CENTRO_INTERNO') {
+                            <a routerLink="/" [queryParams]="{ centro: f.properties.codigo }" class="link-mapa">Ver en mapa</a>
+                          } @else {
+                            —
+                          }
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="7" class="empty-cell">No se encontraron ambientes contenidos geométricamente en la sede {{ sedeCodigo }}.</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        }
+      </div>
     }
 
     @case ('qa') {

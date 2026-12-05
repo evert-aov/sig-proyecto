@@ -6,12 +6,13 @@ import { MaplibreEngineService } from '../../../../core/services/maplibre-engine
 import { MapaStateFacade } from '../../../../core/state/mapa-state.facade';
 import { RutasStateFacade } from '../../../../core/state/rutas-state.facade';
 import { CentroDetalleComponent } from '../../components/centro-detalle/centro-detalle.component';
+import { ConsultasPanelComponent } from '../../components/consultas-panel/consultas-panel.component';
 import { FiltrosPanelComponent } from '../../components/filtros-panel/filtros-panel.component';
 import { LeyendaPanelComponent } from '../../components/leyenda-panel/leyenda-panel.component';
 import { MapaVisorComponent } from '../../components/mapa-visor/mapa-visor.component';
 import { RutasPanelComponent } from '../../components/rutas-panel/rutas-panel.component';
 
-type TabSidebar = 'centros' | 'rutas' | 'leyenda';
+type TabSidebar = 'centros' | 'rutas' | 'consultas' | 'leyenda';
 
 @Component({
   selector: 'app-mapa-page',
@@ -21,6 +22,7 @@ type TabSidebar = 'centros' | 'rutas' | 'leyenda';
     FiltrosPanelComponent,
     CentroDetalleComponent,
     RutasPanelComponent,
+    ConsultasPanelComponent,
     LeyendaPanelComponent,
   ],
   templateUrl: './mapa-page.component.html',
@@ -69,6 +71,11 @@ export class MapaPageComponent implements OnInit {
       if (this.rutasState.destino()) {
         void this.rutasState.calcular();
       }
+      return;
+    }
+    if (this.mapaState.seleccionandoPuntoConsulta()) {
+      this.mapaState.establecerPuntoConsulta(coords.lon, coords.lat);
+      this.panelMovilAbierto.set(true);
     }
   }
 
@@ -110,6 +117,16 @@ export class MapaPageComponent implements OnInit {
     const next = !this.rutasState.seleccionandoEnMapa();
     this.rutasState.seleccionandoEnMapa.set(next);
     if (next) {
+      this.mapaState.seleccionandoPuntoConsulta.set(false);
+      this.panelMovilAbierto.set(false);
+    }
+  }
+
+  onActivarSeleccionConsultaMapa(): void {
+    const next = !this.mapaState.seleccionandoPuntoConsulta();
+    this.mapaState.seleccionandoPuntoConsulta.set(next);
+    if (next) {
+      this.rutasState.seleccionandoEnMapa.set(false);
       this.panelMovilAbierto.set(false);
     }
   }

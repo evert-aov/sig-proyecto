@@ -104,6 +104,14 @@ export class AdminPageComponent implements OnInit {
   edifEditAscensor = false;
   edifEditDescripcion = '';
 
+  // Consultas espaciales de Centros Internos (ST_DWithin)
+  rangoReferencia = 'entrada_cu';
+  rangoLon = -63.1966;
+  rangoLat = -17.7762;
+  rangoMetros = 250;
+  facultadRangoId: number | null = null;
+  facultadRangoMetros = 300;
+
   async ngOnInit(): Promise<void> {
     await this.auth.restaurarSesion();
     await this.admin.cargarTodo(this.auth.autenticado());
@@ -186,5 +194,43 @@ export class AdminPageComponent implements OnInit {
       ascensor: Boolean(this.edifEditAscensor),
       descripcion: this.edifEditDescripcion.trim() || null,
     });
+  }
+
+  consultarAmbientesEnSede(sedeCodigo: string): void {
+    void this.admin.obtenerAmbientesPorSede(sedeCodigo);
+  }
+
+  onReferenciaRangoChange(valor: string): void {
+    this.rangoReferencia = valor;
+    if (valor === 'entrada_cu') {
+      this.rangoLon = -63.1966;
+      this.rangoLat = -17.7762;
+      return;
+    }
+    if (valor === 'entrada_campus') {
+      this.rangoLon = -63.1924;
+      this.rangoLat = -17.7745;
+      return;
+    }
+    const ci = this.admin.centros().find((c) => c.codigo === valor);
+    if (ci) {
+      this.rangoLon = Number(ci.lon.toFixed(6));
+      this.rangoLat = Number(ci.lat.toFixed(6));
+    }
+  }
+
+  onConsultarRango(): void {
+    void this.admin.consultarCentrosEnRango(
+      Number(this.rangoLon),
+      Number(this.rangoLat),
+      Number(this.rangoMetros),
+    );
+  }
+
+  onConsultarRangoFacultad(): void {
+    const id = this.facultadRangoId ?? this.admin.facultades().find((f) => f.totalCentrosInternos > 0)?.id ?? null;
+    if (!id) return;
+    this.facultadRangoId = id;
+    void this.admin.consultarCentrosEnRangoFacultad(Number(id), Number(this.facultadRangoMetros));
   }
 }

@@ -4,17 +4,22 @@ import { SigApiService } from '../api/sig-api.service';
 import {
   BusquedaResultado,
   CentroInterno,
+  ConsultaRangoFacultadResponse,
+  ConsultaRangoResponse,
+  EstadisticasCentrosResponse,
   Facultad,
   GeoJsonFeatureCollection,
   LeyendaItem,
   Sede,
 } from '../models/sig.models';
 import { MaplibreEngineService, VistaMapa } from '../services/maplibre-engine.service';
+import { TurfSpatialService } from '../services/turf-spatial.service';
 
 @Injectable({ providedIn: 'root' })
 export class MapaStateFacade {
   private readonly api = inject(SigApiService);
   private readonly mapEngine = inject(MaplibreEngineService);
+  private readonly turf = inject(TurfSpatialService);
 
   readonly facultades = signal<Facultad[]>([]);
   readonly sedes = signal<Sede[]>([]);
@@ -22,6 +27,17 @@ export class MapaStateFacade {
   readonly centrosInternos = signal<CentroInterno[]>([]);
   readonly centroSeleccionado = signal<CentroInterno | null>(null);
   readonly resultadosBusqueda = signal<BusquedaResultado[]>([]);
+  readonly estadisticasCentros = signal<EstadisticasCentrosResponse | null>(null);
+  readonly consultaRango = signal<ConsultaRangoResponse | null>(null);
+  readonly cargandoRango = signal(false);
+  readonly consultaRangoFacultad = signal<ConsultaRangoFacultadResponse | null>(null);
+  readonly cargandoRangoFacultad = signal(false);
+  readonly seleccionandoPuntoConsulta = signal(false);
+  readonly puntoConsulta = signal<{ lon: number; lat: number; etiqueta: string }>({
+    lon: -63.1966,
+    lat: -17.7762,
+    etiqueta: 'Entrada Oeste CU (Av. Busch)',
+  });
 
   readonly facultadIdFiltro = signal<number | null>(null);
   readonly sedeCodigoFiltro = signal<string | null>(null);
@@ -46,14 +62,16 @@ export class MapaStateFacade {
   async cargarCatalogosIniciales(): Promise<void> {
     this.cargando.set(true);
     try {
-      const [facultades, sedes, leyenda] = await Promise.all([
+      const [facultades, sedes, leyenda, estadisticas] = await Promise.all([
         firstValueFrom(this.api.obtenerFacultades()),
         firstValueFrom(this.api.obtenerSedes()),
         firstValueFrom(this.api.obtenerLeyenda()),
+        firstValueFrom(this.api.obtenerEstadisticasCentros()),
       ]);
       this.facultades.set(facultades);
       this.sedes.set(sedes);
       this.leyenda.set(leyenda);
+      this.estadisticasCentros.set(estadisticas);
       await this.recargarCapasYCentros();
     } finally {
       this.cargando.set(false);
@@ -186,6 +204,113 @@ export class MapaStateFacade {
     actual[capa] = next;
     this.capasVisibles.set(actual);
     this.mapEngine.setVisibilidadCapa(capa, next);
+  }
+
+  async consultarCentrosEnRango(lon: number, lat: number, radioM: number): Promise<void> {
+    this.cargandoRango.set(true);
+    try {
+      const res = await firstValueFrom(this.api.obtenerCentrosEnRango(lon, lat, radioM));
+      this.consultaRango.set(res);
+      this.dibujarAreaYCentrosConsulta(
+        res.origen.lon,
+        res.origen.lat,
+        res.radioM,
+        `Rango ${res.radioM} m (${res.cantidad} CI)`,
+        res.centros,
+      );
+      this.mapEngine.volarA(lon, lat, radioM <= 250 ? 17.4 : radioM <= 600 ? 16.4 : 15.4);
+    } catch {
+      this.consultaRango.set(null);
+      this.limpiarCapasConsulta();
+    } finally {
+      this.cargandoRango.set(false);
+    }
+  }
+
+  async consultarCentrosEnRangoFacultad(facultadId: number, radioM: number): Promise<void> {
+    this.cargandoRangoFacultad.set(true);
+    try {
+      const res = await firstValueFrom(this.api.obtenerCentrosEnRangoFacultad(facultadId, radioM));
+      this.consultaRangoFacultad.set(res);
+      this.dibujarAreaYCentrosConsulta(
+        res.facultad.centroideLon,
+        res.facultad.centroideLat,
+        res.radioM,
+        `${res.facultad.sigla || res.facultad.codigo} · ${res.radioM} m (${res.cantidad} CI)`,
+        res.centros,
+      );
+      this.mapEngine.volarA(
+        res.facultad.centroideLon,
+        res.facultad.centroideLat,
+        radioM <= 250 ? 17.4 : radioM <= 600 ? 16.4 : 15.4,
+      );
+    } catch {
+      this.consultaRangoFacultad.set(null);
+      this.limpiarCapasConsulta();
+    } finally {
+      this.cargandoRangoFacultad.set(false);
+    }
+  }
+
+  limpiarConsultaEspacial(): void {
+    this.consultaRango.set(null);
+    this.consultaRangoFacultad.set(null);
+    this.seleccionandoPuntoConsulta.set(false);
+    this.limpiarCapasConsulta();
+  }
+
+  private dibujarAreaYCentrosConsulta(
+    lon: number,
+    lat: number,
+    radioM: number,
+    etiqueta: string,
+    centros: Array<{ id: number; codigo: string; nombre: string; distanciaM: number; lon: number; lat: number }>,
+  ): void {
+    const circulo = this.turf.crearCirculoRango(lon, lat, radioM);
+    this.mapEngine.actualizarFuente('consulta-area', circulo);
+    this.mapEngine.actualizarFuente('consulta-origen', {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+      properties: { etiqueta },
+    });
+    this.mapEngine.actualizarFuente('consulta-centros', {
+      type: 'FeatureCollection',
+      features: centros.map((c) => ({
+        type: 'Feature',
+        id: c.id,
+        geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
+        properties: {
+          id: c.id,
+          codigo: c.codigo,
+          nombre: c.nombre,
+          distancia_m: c.distanciaM,
+        },
+      })),
+    });
+  }
+
+  private limpiarCapasConsulta(): void {
+    this.mapEngine.actualizarFuente('consulta-area', null);
+    this.mapEngine.actualizarFuente('consulta-origen', null);
+    this.mapEngine.actualizarFuente('consulta-centros', null);
+  }
+
+  establecerPuntoConsulta(lon: number, lat: number, etiqueta = 'Punto elegido en el mapa'): void {
+    const lonFix = Number(lon.toFixed(6));
+    const latFix = Number(lat.toFixed(6));
+    this.puntoConsulta.set({
+      lon: lonFix,
+      lat: latFix,
+      etiqueta,
+    });
+    this.seleccionandoPuntoConsulta.set(false);
+    this.mapEngine.actualizarFuente('consulta-area', null);
+    this.mapEngine.actualizarFuente('consulta-centros', null);
+    this.mapEngine.actualizarFuente('consulta-origen', {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [lonFix, latFix] },
+      properties: { etiqueta: `Origen: ${etiqueta}` },
+    });
   }
 
   private actualizarFuenteMapa(nombre: string, fc: GeoJsonFeatureCollection): void {

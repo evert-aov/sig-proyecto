@@ -22,6 +22,13 @@
       </button>
       <button
         type="button"
+        [class.is-active]="tabActiva() === 'consultas'"
+        (click)="tabActiva.set('consultas')"
+      >
+        Consultas
+      </button>
+      <button
+        type="button"
         [class.is-active]="tabActiva() === 'leyenda'"
         (click)="tabActiva.set('leyenda')"
       >
@@ -71,6 +78,25 @@
             (limpiar)="rutasState.limpiar()"
           />
         }
+        @case ('consultas') {
+          <app-consultas-panel
+            [facultades]="mapaState.facultades()"
+            [centros]="mapaState.centrosInternos()"
+            [estadisticas]="mapaState.estadisticasCentros()"
+            [puntoConsulta]="mapaState.puntoConsulta()"
+            [seleccionandoPunto]="mapaState.seleccionandoPuntoConsulta()"
+            [consultaRango]="mapaState.consultaRango()"
+            [cargandoRango]="mapaState.cargandoRango()"
+            [consultaRangoFacultad]="mapaState.consultaRangoFacultad()"
+            [cargandoRangoFacultad]="mapaState.cargandoRangoFacultad()"
+            (cambiarPuntoConsulta)="mapaState.establecerPuntoConsulta($event.lon, $event.lat, $event.etiqueta)"
+            (activarSeleccionMapa)="onActivarSeleccionConsultaMapa()"
+            (consultarRango)="mapaState.consultarCentrosEnRango($event.lon, $event.lat, $event.radioM)"
+            (consultarRangoFacultad)="mapaState.consultarCentrosEnRangoFacultad($event.facultadId, $event.radioM)"
+            (seleccionarCentro)="onCentroClick($event)"
+            (limpiarMapa)="mapaState.limpiarConsultaEspacial()"
+          />
+        }
         @case ('leyenda') {
           <app-leyenda-panel
             [leyenda]="mapaState.leyenda()"
@@ -87,7 +113,7 @@
       [modo3D]="mapaState.modo3D()"
       [mapaBase]="mapaState.mapaBase()"
       [vistaMapa]="mapaState.vistaMapa()"
-      [seleccionandoOrigen]="rutasState.seleccionandoEnMapa()"
+      [seleccionandoOrigen]="rutasState.seleccionandoEnMapa() || mapaState.seleccionandoPuntoConsulta()"
       [estadoUbicacion]="estadoUbicacion()"
       (centroClick)="onCentroClick($event)"
       (mapaClick)="onMapaClick($event)"
@@ -121,6 +147,13 @@
       (click)="abrirTabMovil('rutas')"
     >
       Rutas
+    </button>
+    <button
+      type="button"
+      [class.is-active]="panelMovilAbierto() && tabActiva() === 'consultas'"
+      (click)="abrirTabMovil('consultas')"
+    >
+      Consultas
     </button>
     <button
       type="button"

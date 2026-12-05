@@ -3,10 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   ActualizarEdificioPayload,
+  AmbienteEnSedeProps,
   AuthUsuario,
   BusquedaResultado,
   CentroInterno,
+  ConsultaRangoFacultadResponse,
+  ConsultaRangoResponse,
   EdificioResumen,
+  EstadisticasCentrosResponse,
   Facultad,
   FotoResumen,
   GeoJsonFeatureCollection,
@@ -143,6 +147,39 @@ export class SigApiService {
 
   obtenerResumenEspacial(): Observable<ResumenSuperficieSede[]> {
     return this.http.get<ResumenSuperficieSede[]>(`${this.base}/espacial/resumen`);
+  }
+
+  obtenerAmbientesEnSede(sedeCodigo: string): Observable<GeoJsonFeatureCollection<AmbienteEnSedeProps>> {
+    return this.http.get<GeoJsonFeatureCollection<AmbienteEnSedeProps>>(
+      `${this.base}/espacial/dentro-de-sede/${encodeURIComponent(sedeCodigo)}`,
+    );
+  }
+
+  obtenerEstadisticasCentros(): Observable<EstadisticasCentrosResponse> {
+    return this.http.get<EstadisticasCentrosResponse>(`${this.base}/espacial/centros-estadisticas`);
+  }
+
+  obtenerCentrosEnRango(
+    lon: number,
+    lat: number,
+    radioM: number,
+  ): Observable<ConsultaRangoResponse> {
+    const params = new HttpParams()
+      .set('lon', String(lon))
+      .set('lat', String(lat))
+      .set('radioM', String(radioM));
+    return this.http.get<ConsultaRangoResponse>(`${this.base}/espacial/centros-en-rango`, { params });
+  }
+
+  obtenerCentrosEnRangoFacultad(
+    facultadId: number,
+    radioM: number,
+  ): Observable<ConsultaRangoFacultadResponse> {
+    const params = new HttpParams().set('radioM', String(radioM));
+    return this.http.get<ConsultaRangoFacultadResponse>(
+      `${this.base}/espacial/centros-en-rango-facultad/${facultadId}`,
+      { params },
+    );
   }
 
   obtenerQaTopologica(): Observable<QaTopologica> {

@@ -3,8 +3,14 @@ import { firstValueFrom } from 'rxjs';
 import { CrearCentroPayload, SigApiService } from '../api/sig-api.service';
 import {
   ActualizarEdificioPayload,
+  AmbienteEnSedeProps,
   CentroInterno,
+  ConsultaRangoFacultadResponse,
+  ConsultaRangoResponse,
   EdificioResumen,
+  EstadisticasCentrosResponse,
+  Facultad,
+  GeoJsonFeature,
   QaTopologica,
   ResumenSuperficieSede,
   Sede,
@@ -18,9 +24,18 @@ export class AdminStateFacade {
   readonly centros = signal<CentroInterno[]>([]);
   readonly edificios = signal<EdificioResumen[]>([]);
   readonly unidades = signal<UnidadCentro[]>([]);
+  readonly facultades = signal<Facultad[]>([]);
   readonly sedes = signal<Sede[]>([]);
   readonly resumenEspacial = signal<ResumenSuperficieSede[]>([]);
+  readonly estadisticasCentros = signal<EstadisticasCentrosResponse | null>(null);
   readonly qaTopologica = signal<QaTopologica | null>(null);
+  readonly sedeConsultaEspacial = signal<string | null>(null);
+  readonly ambientesEnSede = signal<GeoJsonFeature<AmbienteEnSedeProps>[]>([]);
+  readonly cargandoAmbientesSede = signal(false);
+  readonly consultaRango = signal<ConsultaRangoResponse | null>(null);
+  readonly cargandoRango = signal(false);
+  readonly consultaRangoFacultad = signal<ConsultaRangoFacultadResponse | null>(null);
+  readonly cargandoRangoFacultad = signal(false);
 
   readonly cargando = signal(false);
   readonly mensajeOk = signal<string | null>(null);
@@ -33,19 +48,23 @@ export class AdminStateFacade {
         this.centros.set(await firstValueFrom(this.api.listarCentrosInternos()));
         return;
       }
-      const [centros, edificios, unidades, sedes, resumen, qa] = await Promise.all([
+      const [centros, edificios, unidades, facultades, sedes, resumen, estadisticas, qa] = await Promise.all([
         firstValueFrom(this.api.listarCentrosInternos()),
         firstValueFrom(this.api.obtenerEdificios()),
         firstValueFrom(this.api.obtenerUnidadesCentro()),
+        firstValueFrom(this.api.obtenerFacultades()),
         firstValueFrom(this.api.obtenerSedes()),
         firstValueFrom(this.api.obtenerResumenEspacial()),
+        firstValueFrom(this.api.obtenerEstadisticasCentros()),
         firstValueFrom(this.api.obtenerQaTopologica()),
       ]);
       this.centros.set(centros);
       this.edificios.set(edificios);
       this.unidades.set(unidades);
+      this.facultades.set(facultades);
       this.sedes.set(sedes);
       this.resumenEspacial.set(resumen);
+      this.estadisticasCentros.set(estadisticas);
       this.qaTopologica.set(qa);
     } catch (err: unknown) {
       this.mensajeError.set(this.extraerError(err));
@@ -123,6 +142,54 @@ export class AdminStateFacade {
     } catch (err: unknown) {
       this.mensajeError.set(this.extraerError(err));
       return false;
+    }
+  }
+
+  async obtenerAmbientesPorSede(sedeCodigo: string): Promise<void> {
+    this.limpiarMensajes();
+    this.sedeConsultaEspacial.set(sedeCodigo);
+    this.cargandoAmbientesSede.set(true);
+    try {
+      const geojson = await firstValueFrom(this.api.obtenerAmbientesEnSede(sedeCodigo));
+      this.ambientesEnSede.set(geojson.features ?? []);
+    } catch (err: unknown) {
+      this.ambientesEnSede.set([]);
+      this.mensajeError.set(this.extraerError(err));
+    } finally {
+      this.cargandoAmbientesSede.set(false);
+    }
+  }
+
+  limpiarAmbientesEnSede(): void {
+    this.sedeConsultaEspacial.set(null);
+    this.ambientesEnSede.set([]);
+  }
+
+  async consultarCentrosEnRango(lon: number, lat: number, radioM: number): Promise<void> {
+    this.limpiarMensajes();
+    this.cargandoRango.set(true);
+    try {
+      const res = await firstValueFrom(this.api.obtenerCentrosEnRango(lon, lat, radioM));
+      this.consultaRango.set(res);
+    } catch (err: unknown) {
+      this.consultaRango.set(null);
+      this.mensajeError.set(this.extraerError(err));
+    } finally {
+      this.cargandoRango.set(false);
+    }
+  }
+
+  async consultarCentrosEnRangoFacultad(facultadId: number, radioM: number): Promise<void> {
+    this.limpiarMensajes();
+    this.cargandoRangoFacultad.set(true);
+    try {
+      const res = await firstValueFrom(this.api.obtenerCentrosEnRangoFacultad(facultadId, radioM));
+      this.consultaRangoFacultad.set(res);
+    } catch (err: unknown) {
+      this.consultaRangoFacultad.set(null);
+      this.mensajeError.set(this.extraerError(err));
+    } finally {
+      this.cargandoRangoFacultad.set(false);
     }
   }
 
