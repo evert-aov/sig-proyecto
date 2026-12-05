@@ -51,43 +51,40 @@ Esto levanta PostgreSQL 18 + PostGIS 3.6 + pgRouting 4.0 en `127.0.0.1:5433` (ba
 
 ## 2. Arquitectura del Backend (`backend/src/`)
 
-El backend usa **NestJS 12 + TypeORM 1.1** con **Arquitectura Limpia por capas**. No se debe colocar SQL ni lógica de negocio dentro de los controladores ni concentrar múltiples dominios en un solo archivo.
+El backend usa **NestJS 12 y TypeORM 1.1**. `app.module.ts` registra los cuatro módulos funcionales de `backend/src/modules/`.
 
-```text
-backend/src/
-├── domain/
-│   ├── models/            # Interfaces puras de dominio (CentroInterno, RutaCalculada, etc.)
-│   ├── ports/             # Puertos externos (ej. FOTO_STORAGE_PORT)
-│   └── repositories/      # Contratos e injection tokens (CAPAS_REPOSITORY, etc.)
-├── application/
-│   ├── dto/               # Validaciones HTTP con class-validator + Swagger
-│   ├── mappers/           # Transformación a GeoJSON estándar
-│   └── use-cases/         # Un caso de uso por operación (ej. CalcularRutaUseCase)
-├── infrastructure/
-│   ├── config/            # Lectura de .env y configuración TypeORM (synchronize: false)
-│   ├── persistence/typeorm/
-│   │   ├── entities/      # Mapeo declarativo de tablas (sin alteración automática de esquema)
-│   │   └── repositories/  # Implementación real con SQL espacial PostGIS / pgRouting
-│   ├── auth/              # Estrategia Passport JWT y guard JwtAuthGuard
-│   └── storage/           # LocalFotoStorage: guarda imágenes en uploads/fotos/CINT/<CODIGO>/
-└── presentation/
-    ├── controllers/       # Controladores REST delgados (solo delegan a UseCases)
-    ├── filters/           # GlobalHttpExceptionFilter (traduce códigos PG 23505/23514/P0001)
-    └── modules/           # Ensamblado de DI por módulo funcional
-```
+| Módulo | Directorio | Casos de uso |
+| --- | --- | --- |
+| Seguridad y Autenticación | `seguridad-autenticacion/` | **CU-04** Inicio de sesión y perfil con JWT. |
+| Mapa y Consulta Espacial | `mapa-consulta-espacial/` | **CU-01** Capas GeoJSON, catálogos y consultas por sede para el mapa 2D/3D. **CU-02** Búsqueda, listado y ficha de centros internos. |
+| Enrutamiento y Emergencias | `enrutamiento-emergencias/` | **CU-03** Ruta peatonal entre dos coordenadas y elementos de emergencia cercanos mediante pgRouting y PostGIS. |
+| Administración e Integridad Espacial | `administracion-integridad-espacial/` | **CU-05** Gestión de centros internos y fotografías. **CU-06** Actualización de edificios. **CU-07** Resumen de superficies y calidad topológica. |
 
-### Flujo de una petición HTTP
-`Controller (presentation)` → valida `DTO` → llama `UseCase (application)` → invoca token `Repository / Port (domain)` → ejecuta `Pg*Repository (infrastructure)` en PostGIS → retorna modelo limpio o `FeatureCollection` GeoJSON.
+### Ejemplo de consulta de un centro interno
 
-### Cómo agregar un nuevo endpoint / caso de uso
-1. Define el tipo de retorno en `domain/models/` y el método en la interfaz correspondiente de `domain/repositories/repositories.interface.ts`.
-2. Crea el `DTO` en `application/dto/` (si recibe parámetros) y la clase `@Injectable()` en `application/use-cases/`.
-3. Implementa la consulta SQL/PostGIS parametrizada (`$1`, `$2`...) en `infrastructure/persistence/typeorm/repositories/`.
-4. Expón la ruta en `presentation/controllers/` y registra el `UseCase` en `presentation/modules/feature.modules.ts`.
+`GET /api/centros-internos/:codigo` corresponde a CU-02. Sus archivos están en `modules/mapa-consulta-espacial/`.
+
+| Capa | Archivo | Responsabilidad |
+| --- | --- | --- |
+| Controlador | `controllers/consulta-centros.controller.ts` | Extrae el código de la ruta y llama al servicio. |
+| Servicio | `services/consulta-centros.service.ts` | Normaliza el código y devuelve un error 404 si el centro no existe. |
+| Repositorio | `repositories/consulta-centros.repository.ts` | Consulta la vista `v_ambiente` y las fotos con SQL parametrizado y convierte las filas al modelo. |
+| Modelo | `models/centro-interno.model.ts` | Define la ficha del centro y los filtros de consulta. |
+
+Las escrituras de CU-05 usan la misma ruta base en el controlador de Administración. Este módulo importa Seguridad para validar el JWT y reutiliza el repositorio de consulta de Mapa para recuperar la ficha al crear o actualizar un centro.
+
+Las entidades TypeORM del esquema común viven en `common/entities/` y los tipos GeoJSON compartidos en `common/models/`. La configuración está en `config/`. TypeORM usa `synchronize: false` y el esquema se gestiona mediante las migraciones SQL del proyecto.
+
+### Cómo agregar un endpoint
+
+1. En el módulo correspondiente, define los datos de entrada en `dtos/` y los tipos de dominio en `models/`.
+2. Añade la consulta parametrizada al repositorio y utiliza su resultado desde el servicio para aplicar las reglas de la operación.
+3. Expón el método del servicio en el controlador con su ruta, DTO y, cuando corresponda, `JwtAuthGuard`.
+4. Registra los nuevos controladores y proveedores en el archivo `.module.ts` del módulo responsable del caso de uso.
 
 ### Autenticación JWT y Fotos
-- Las rutas de lectura (`GET`) son públicas.
-- Las rutas de escritura (`POST`, `PATCH`, `DELETE` en `/api/centros-internos` y `/api/fotos`) están protegidas con `@UseGuards(JwtAuthGuard)`.
+- Las consultas geográficas y de catálogo son públicas. El perfil en `GET /api/auth/perfil` requiere JWT.
+- Las escrituras en centros internos, edificios y fotos están protegidas con `@UseGuards(JwtAuthGuard)`.
 - Los usuarios se almacenan en `app_auth.usuario_app` (esquema separado para no alterar `public`).
 - Las fotos subidas se validan por MIME (`image/jpeg`, `image/png`, `image/webp`) y se guardan en `uploads/fotos/CINT/<CODIGO>/<timestamp>-<nombre>.<ext>`, servidas estáticamente en `/uploads/fotos/...`.
 
@@ -106,14 +103,12 @@ frontend/src/app/
 │   ├── models/            # Interfaces TypeScript sincronizadas con el backend
 │   ├── services/
 │   │   ├── maplibre-engine.service.ts  # Motor MapLibre GL JS 6 (2D/3D, capas GeoJSON, estilos)
-│   │   ├── turf-spatial.service.ts     # Análisis cliente con Turf.js 7 (buffer, rumbo, distancia)
-│   │   ├── locar-engine.service.ts     # Motor AR LocAR.js 0.2 + Three.js 0.181 (cámara + sprites)
+│   │   ├── turf-spatial.service.ts     # Análisis cliente con Turf.js 7 (buffer de ruta)
 │   │   └── geolocation.service.ts      # GPS del navegador con respaldo UAGRM
-│   └── state/             # Facades con Signals (MapaState, RutasState, ArState, AuthState, AdminState)
+│   └── state/             # Facades con Signals (MapaState, RutasState, AuthState, AdminState)
 ├── shared/components/     # Navegación superior (TopNavComponent)
 └── features/
     ├── mapa/              # Visor 2D/3D, filtros por facultad/sede, rutas, leyenda, detalle
-    ├── ar/                # Vista de Realidad Aumentada móvil + modo simulador 3D para PC
     └── admin/             # Login JWT, CRUD Centros Internos, subida de fotos, superficies y QA
 ```
 
@@ -122,11 +117,9 @@ frontend/src/app/
    - MapLibre v6 es ESM puro y carga el worker desde `/maplibre-gl-worker.mjs`.
    - En `frontend/angular.json` está copiado como asset desde `node_modules/maplibre-gl/dist` hacia `/`, y en `MaplibreEngineService` se registra con `setWorkerUrl('/maplibre-gl-worker.mjs')`. **Si cambias `angular.json`, debes reiniciar `ng serve`**.
    - Si agregas nuevas fuentes GeoJSON, usa `mapEngine.actualizarFuente(...)` para aprovechar la cola `fuentesPendientes` (evita condiciones de carrera antes del evento `load`).
-2. **LocAR.js + Three.js:**
-   - `locar@0.2.12` requiere **`three@^0.181.0`** en la raíz de `frontend/package.json` para evitar instancias duplicadas de Three.js en tiempo de ejecución.
-3. **Pruebas de GPS y AR en celular:**
+2. **Pruebas de GPS en celular:**
    - En PC sin chip GPS, el navegador estima ubicación por IP (precisión de varios kilómetros).
-   - Para probar en celular con GPS real y cámara AR:
+   - Para probar en celular con GPS real:
      - **Por Wi-Fi con HTTPS:** `./scripts/dev-https.sh` y luego `npx ng serve --host 0.0.0.0 --ssl --ssl-cert ../.certs/dev-cert.pem --ssl-key ../.certs/dev-key.pem --proxy-config proxy.conf.json`.
      - **Por USB con `adb`:** `adb reverse tcp:4200 tcp:4200 && adb reverse tcp:3000 tcp:3000` (permite usar `http://localhost:4200` en el navegador del celular como contexto seguro).
 

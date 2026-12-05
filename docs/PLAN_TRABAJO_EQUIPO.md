@@ -1,7 +1,7 @@
 # Plan de Trabajo en Equipo — Proyecto SIG UAGRM 2026-2 (Grupo 16: Centros Internos)
 
 **Materia:** INF442-SA  
-**Tema:** Grupo 16 — Centros Internos (Mapa Web 2D/3D, Enrutamiento Peatonal, Realidad Aumentada y Plano Digital QGIS)  
+**Tema:** Grupo 16 — Centros Internos (Mapa Web 2D/3D, Enrutamiento Peatonal y Plano Digital QGIS)
 **Integrantes:** 5  
 
 ---
@@ -10,7 +10,7 @@
 
 - **Qué SÍ se levanta:** Las **12 facultades urbanas de Santa Cruz de la Sierra** (Ciudad Universitaria `CU`, Campus El Cristo `CAMPUS` y `VALLECITO` si aplica).
 - **Qué NO se levanta:** Las **6 facultades integrales de provincia** (`FICH` Chaco, `FINOR` Norte, `FINI` Ichilo, `FICHQ` Chiquitana, `FIVC` Valles Cruceños y `FINE` Nor-Este) **no se capturarán** por imposibilidad de traslado; se dejará documentado en el informe que el levantamiento de campo cubre las facultades de la capital.
-- **Ya está listo en el sistema:** Base de datos PostgreSQL/PostGIS/pgRouting, Backend NestJS, Frontend Web 2D/3D + AR, las 18 facultades precargadas y **20 polígonos reales de edificios** (`M185`, `M202`, `M212`–`M291`).
+- **Ya está listo en el sistema:** Base de datos PostgreSQL/PostGIS/pgRouting, Backend NestJS, Frontend Web 2D/3D, las 18 facultades precargadas y **20 polígonos reales de edificios** (`M185`, `M202`, `M212`–`M291`).
 
 ---
 
@@ -156,7 +156,7 @@ Cada integrante dibuja los senderos peatonales (`via`) de **su propia zona** en 
    - Verificar en `/admin → QA Topológica`: `fuera_edif = 0`, `via_desc = 0`, `ent_sin_via = 0`.
    - Subir todas las fotos en `/admin` (`CINT/<CODIGO>/...`).
 4. [ ] **Integrante 1 (Plano Final QGIS):** Generar el plano PDF a 300 DPI usando `qgis/plano_print_template.qpt` con leyenda oficial y tabla de superficies (`m²`).
-5. [ ] **Integrante 5 + Todos (Pruebas y Defensa):** Probar en celular (GPS real + ruta accesible con extintores/enfermería + AR `/ar` por HTTPS), redactar informe y armar diapositivas.
+5. [ ] **Integrante 5 + Todos (Pruebas y Defensa):** Probar en celular (GPS real + ruta accesible con extintores/enfermería por HTTPS), redactar informe y armar diapositivas.
 
 ---
 
@@ -165,4 +165,4 @@ Cada integrante dibuja los senderos peatonales (`via`) de **su propia zona** en 
 - **Día 1 (Hoy):** Integrante 1 termina edificios faltantes y envía `paquete_qfield_grupo16.zip`; todos instalan QField y revisan sus módulos asignados.
 - **Día 2 (Campo UAGRM — 2 a 3 h):** Los 5 integrantes levantan Centros Internos, `ascensor`, extintores, entradas y fotos en sus sectores.
 - **Día 3 (QGIS + Integración):** Cada integrante dibuja las `via` de su zona y envía su `.zip`; Integrante 1 une todo en PostgreSQL, corrige QA a `0` y sube fotos.
-- **Día 4 (Plano + Pruebas + Defensa):** Generación del plano PDF final, pruebas en vivo (2D/3D, rutas y AR) y entrega del informe/presentación.
+- **Día 4 (Plano + Pruebas + Defensa):** Generación del plano PDF final, pruebas en vivo (2D/3D y rutas) y entrega del informe/presentación.

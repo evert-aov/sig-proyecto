@@ -1,6 +1,6 @@
 # SIG UAGRM 2026-2 — Grupo 16: Centros Internos (INF442-SA)
 
-Sistema de Información Geográfica Web, de Escritorio/Campo y de Realidad Aumentada para la localización, gestión, análisis espacial y enrutamiento peatonal hacia los **Centros Internos** de la Universidad Autónoma Gabriel René Moreno (UAGRM), respetando al 100% el **Modelo de Datos Común v1.0** para integración entre los 22 grupos.
+Sistema de Información Geográfica Web y de Escritorio/Campo para la localización, gestión, análisis espacial y enrutamiento peatonal hacia los **Centros Internos** de la Universidad Autónoma Gabriel René Moreno (UAGRM), respetando al 100% el **Modelo de Datos Común v1.0** para integración entre los 22 grupos.
 
 ## 1. Stack Tecnológico y Versiones Verificadas (NixOS 26.11)
 
@@ -10,24 +10,21 @@ Sistema de Información Geográfica Web, de Escritorio/Campo y de Realidad Aumen
 | **SIG Escritorio / Campo** | QGIS + QField / GDAL | QGIS 3.44.12 / GDAL 3.13.3 | GeoPackage `EPSG:4326`, simbología QML, plantilla de plano QPT y ETL `import_shapefiles.sh` |
 | **Base de Datos Espacial** | PostgreSQL + PostGIS | PG 18.7 + PostGIS 3.6.4 | 14 tablas del modelo común, cálculo automático de `area_m2` y `longitud_m`, tolerancia GPS 10 m |
 | **Enrutamiento** | pgRouting | pgRouting 4.0.1 | `armar_red()` con `pgr_extractVertices` + `pgr_dijkstra` con detección de extintores y centros médicos |
-| **Backend** | NestJS + TypeORM | NestJS 12.6.0 + TypeORM 1.1.3 | API REST GeoJSON en Arquitectura Limpia (`domain` / `application` / `infrastructure` / `presentation`) + JWT + Swagger |
+| **Backend** | NestJS + TypeORM | NestJS 12.6.0 + TypeORM 1.1.3 | API REST GeoJSON por módulos con modelos, repositorios, servicios y controladores, JWT y Swagger |
 | **Mapa Web (Frontend)** | Angular + MapLibre GL JS + Turf.js | Angular 22.3.0 + MapLibre 6.19.0 + Turf 7.4.0 | Visor 2D/3D (extrusión por pisos), filtros por las 18 facultades, rutas y análisis cliente |
-| **Realidad Aumentada** | LocAR.js + Three.js | LocAR 0.2.12 + Three 0.181.x | Vista AR móvil sobre cámara web con etiquetas 3D GPS y modo simulador para escritorio |
 
 ---
 
-## 2. Arquitectura Limpia
+## 2. Arquitectura del sistema
 
-- **Backend (`backend/src/`):**
-  - `domain/`: Modelos puros, interfaces de repositorio (`CAPAS_REPOSITORY`, `CENTROS_INTERNOS_REPOSITORY`, etc.) y puerto de almacenamiento (`FOTO_STORAGE_PORT`).
-  - `application/`: DTOs validados, mappers GeoJSON y casos de uso individuales (`use-cases/`).
-  - `infrastructure/`: Configuración TypeORM (`synchronize: false`), repositorios PostgreSQL/PostGIS/pgRouting, JWT strategy y almacenamiento local de fotos bajo `uploads/fotos/CINT/<CODIGO>/`.
-  - `presentation/`: Controladores delgados con Swagger y filtro global de excepciones SQL/PostGIS.
+- **Backend (`backend/src/`)**
+  - `modules/` contiene cuatro módulos funcionales. **Mapa y Consulta Espacial** cubre CU-01 y CU-02, **Enrutamiento y Emergencias** cubre CU-03, **Seguridad y Autenticación** cubre CU-04 y **Administración e Integridad Espacial** cubre CU-05 a CU-07.
+  - Cada módulo organiza sus controladores, servicios, repositorios y modelos por capa. La configuración de entorno y TypeORM está en `config/`. Las entidades, modelos compartidos y el filtro global de excepciones están en `common/`.
 - **Frontend (`frontend/src/app/`):**
   - `core/api/`: Clientes HTTP REST + interceptor JWT.
-  - `core/services/`: Motores técnicos aislados (`MaplibreEngineService`, `TurfSpatialService`, `LocarEngineService`, `GeolocationService`).
+  - `core/services/`: Motores técnicos aislados (`MaplibreEngineService`, `TurfSpatialService`, `GeolocationService`).
   - `core/state/`: Facades reactivas con Angular Signals (`MapaStateFacade`, `RutasStateFacade`, `ArStateFacade`, `AuthStateFacade`).
-  - `features/` (`mapa`, `ar`, `admin`): Separación estricta de vista y lógica (`.component.ts`, `.component.html`, `.component.scss` sin plantillas ni estilos inline).
+  - `features/` (`mapa`, `admin`): Separación estricta de vista y lógica (`.component.ts`, `.component.html`, `.component.scss` sin plantillas ni estilos inline).
 
 ---
 
@@ -65,15 +62,14 @@ npm start
 ```
 Abrir en el navegador: `http://localhost:4200`
 
-### 3.4 Probar Realidad Aumentada (LocAR.js) en celular con HTTPS local
-Los navegadores móviles exigen **HTTPS** para habilitar cámara, GPS y brújula:
+### 3.4 Probar el GPS del mapa en celular con HTTPS local
+Los navegadores móviles exigen **HTTPS** para habilitar el GPS:
 ```bash
 nix develop
 ./scripts/dev-https.sh
 cd frontend
 npx ng serve --host 0.0.0.0 --ssl --ssl-cert ../.certs/dev-cert.pem --ssl-key ../.certs/dev-key.pem --proxy-config proxy.conf.json
 ```
-*(En PC sin cámara o fuera del campus, la ruta `/ar` incluye controles de **Posición Plaza CU** y **Brújula simulada**).*
 
 ---
 
