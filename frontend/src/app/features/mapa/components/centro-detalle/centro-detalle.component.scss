@@ -21,23 +21,18 @@
     align-items: flex-start;
     gap: 0.5rem;
 
-    .codigo {
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--crimson);
-    }
-
     h3 {
       margin: 0.12rem 0 0;
-      font-size: 0.95rem;
+      font-size: 1.32rem;
+      color: var(--navy);
       line-height: 1.25;
     }
 
     .close-btn {
       border: 1px solid var(--border);
       background: var(--surface-alt);
-      width: 28px;
-      height: 28px;
+      width: 40px;
+      height: 40px;
       border-radius: var(--radius-sm);
       cursor: pointer;
       flex-shrink: 0;
@@ -146,8 +141,7 @@
     gap: 0.45rem;
     padding-top: 0.25rem;
 
-    .btn-primary,
-    .btn-secondary {
+    .btn-primary {
       flex: 1;
       text-align: center;
       text-decoration: none;
@@ -156,23 +150,16 @@
       font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
-    }
-
-    .btn-primary {
       border: none;
-      background: var(--crimson);
+      background: var(--blue);
+      min-height: 44px;
       color: #ffffff;
 
       &:hover {
-        background: var(--crimson-hover);
+        background: var(--navy);
       }
     }
 
-    .btn-secondary {
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text-primary);
-    }
   }
 }
 
@@ -185,4 +172,12 @@
     bottom: 10px;
     max-height: 58dvh;
   }
+}
+
+.ubicacion { margin: .35rem 0 0; color: var(--text-secondary); }
+.codigo { align-self: center; color: var(--text-muted); font-size: .75rem; }
+.foto-puerta {
+  margin: 0;
+  img { display: block; width: 100%; height: auto; max-height: 12rem; object-fit: contain; background: var(--surface-alt); }
+  figcaption { margin-top: .25rem; color: var(--text-secondary); font-size: .8rem; }
 }

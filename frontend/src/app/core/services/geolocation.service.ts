@@ -53,8 +53,4 @@ export class GeolocationService {
     });
   }
 
-  establecerSimulada(lon: number, lat: number): void {
-    this.error.set(null);
-    this.posicion.set({ lon, lat, precisionM: 3, simulada: true });
-  }
 }

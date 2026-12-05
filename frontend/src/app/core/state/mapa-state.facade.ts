@@ -9,7 +9,7 @@ import {
   LeyendaItem,
   Sede,
 } from '../models/sig.models';
-import { MaplibreEngineService } from '../services/maplibre-engine.service';
+import { MaplibreEngineService, VistaMapa } from '../services/maplibre-engine.service';
 
 @Injectable({ providedIn: 'root' })
 export class MapaStateFacade {
@@ -29,6 +29,7 @@ export class MapaStateFacade {
   readonly textoBusqueda = signal('');
   readonly modo3D = signal(false);
   readonly mapaBase = signal<'osm' | 'satelite'>('osm');
+  readonly vistaMapa = signal<VistaMapa>('completo');
   readonly cargando = signal(false);
 
   readonly capasVisibles = signal<Record<string, boolean>>({
@@ -166,7 +167,17 @@ export class MapaStateFacade {
   toggleMapaBase(): void {
     const next = this.mapaBase() === 'osm' ? 'satelite' : 'osm';
     this.mapaBase.set(next);
+    if (this.vistaMapa() === 'uagrm') {
+      this.vistaMapa.set('completo');
+      this.mapEngine.cambiarVistaMapa('completo');
+    }
     this.mapEngine.cambiarMapaBase(next);
+  }
+
+  cambiarVistaMapa(vista: VistaMapa): void {
+    if (this.vistaMapa() === vista) return;
+    this.vistaMapa.set(vista);
+    this.mapEngine.cambiarVistaMapa(vista);
   }
 
   toggleCapa(capa: string): void {

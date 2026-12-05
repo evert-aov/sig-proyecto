@@ -1,10 +1,36 @@
 <div class="admin-container">
   <header class="admin-header">
     <div>
-      <h1>Gestión de Infraestructura y Control Espacial</h1>
-      <p>Catálogo de Centros Internos (Grupo 16), edición descriptiva de edificios y control PostGIS.</p>
+      <h1>Directorio de centros internos</h1>
+
     </div>
 
+    @if (auth.autenticado()) {
+      <button class="btn-outline" (click)="auth.logout(); cerrarCentro(); tab.set('centros')">Cerrar sesión</button>
+    } @else {
+      <button class="btn-outline" [attr.aria-expanded]="mostrarAcceso" (click)="mostrarAcceso = !mostrarAcceso">Iniciar sesión</button>
+    }
+  </header>
+  @if (mostrarAcceso && !auth.autenticado()) {
+    <section class="panel acceso">
+      <h2>Acceso de administración</h2>
+      <form (ngSubmit)="onLogin()" class="form-stack">
+        <label>
+          <span>Correo institucional</span>
+          <input type="email" [(ngModel)]="correo" autocomplete="username" name="correo" required />
+        </label>
+        <label>
+          <span>Contraseña</span>
+          <input type="password" [(ngModel)]="password" autocomplete="current-password" name="password" placeholder="Contraseña" required />
+        </label>
+        @if (auth.error()) {
+          <p class="err">{{ auth.error() }}</p>
+        }
+        <button type="submit" class="btn-primary">Iniciar sesión</button>
+      </form>
+    </section>
+  }
+  @if (auth.autenticado()) {
     <div class="tabs" role="tablist">
       <button type="button" [class.is-active]="tab() === 'centros'" (click)="tab.set('centros')">
         Centros y Fotos
@@ -19,7 +45,7 @@
         QA Topológica
       </button>
     </div>
-  </header>
+  }
 
   @if (admin.mensajeOk()) {
     <div class="alert alert--ok">{{ admin.mensajeOk() }}</div>
@@ -28,187 +54,161 @@
     <div class="alert alert--error">{{ admin.mensajeError() }}</div>
   }
 
-  @switch (tab()) {
+  @switch (auth.autenticado() ? tab() : 'centros') {
     @case ('centros') {
-      <div class="grid-two">
-        <section class="panel">
-          @if (!auth.autenticado()) {
-            <h2>Acceso de edición</h2>
-            <p class="hint">La consulta pública está abierta; editar registros o subir fotos requiere sesión.</p>
-            <form (ngSubmit)="onLogin()" class="form-stack">
-              <label>
-                <span>Correo institucional</span>
-                <input type="email" [(ngModel)]="correo" name="correo" required />
-              </label>
-              <label>
-                <span>Contraseña</span>
-                <input type="password" [(ngModel)]="password" name="password" placeholder="Contraseña" required />
-              </label>
-              @if (auth.error()) {
-                <p class="err">{{ auth.error() }}</p>
-              }
-              <button type="submit" class="btn-primary">Iniciar sesión</button>
-            </form>
-          } @else {
-            <div class="session-bar">
-              <div>
-                <span class="session-label">Sesión activa</span>
-                <strong>{{ auth.usuario()?.nombre }}</strong>
+      <div class="directorio" [class.con-ficha]="!!centro">
+        <section class="panel resultados">
+          <div class="panel-head">
+            <h2>Buscar un centro</h2>
+            @if (auth.autenticado()) {
+              <button type="button" class="btn-outline" (click)="abrirCentro()">Nuevo centro</button>
+            }
+          </div>
+          <label for="buscar-centro">Nombre, facultad o módulo</label>
+          <input id="buscar-centro" type="search" placeholder="Ej. Informática o Módulo 236"
+            [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
+          <p role="status">{{ admin.cargando() ? 'Cargando centros…' : resultados().length + (resultados().length === 1 ? ' centro' : ' centros') }}</p>
+          @for (item of resultados(); track item.id) {
+            <article [class.seleccionado]="item.codigo === centroSeleccionado">
+              <h3>{{ item.nombre }}</h3>
+              <p>{{ modulo(item) }} @if (item.facultadSigla || item.facultadNombre; as facultad) { · {{ facultad }} }</p>
+              <small class="mono">{{ item.codigo }}</small>
+              <div class="acciones">
+                <button class="btn-outline" [attr.data-centro]="item.codigo" (click)="abrirCentro(item)"
+                  [attr.aria-label]="'Ver centro ' + item.nombre">Ver centro</button>
+                @if (item.codigo === centroSeleccionado) { <strong>Seleccionado</strong> }
               </div>
-              <button type="button" class="btn-outline" (click)="auth.logout()">Salir</button>
-            </div>
-
-            <h2>Registrar Centro Interno</h2>
-            <form (ngSubmit)="onCrearCentro()" class="form-stack">
-              <div class="row-2">
-                <label>
-                  <span>Código (A-Z, 0-9, -)</span>
-                  <input type="text" [(ngModel)]="codigo" name="codigo" class="mono" required />
-                </label>
-                <label>
-                  <span>Piso (0 = PB)</span>
-                  <input type="number" [(ngModel)]="piso" name="piso" class="mono" required />
-                </label>
-              </div>
-
-              <label>
-                <span>Edificio / Módulo</span>
-                <select [(ngModel)]="edificioCodigo" name="edificioCodigo" (ngModelChange)="onEdificioChange($event)">
-                  @for (e of admin.edificios(); track e.id) {
-                    <option [value]="e.codigo">{{ e.codigo }} — {{ e.nombre }}</option>
-                  }
-                </select>
-              </label>
-
-              <label>
-                <span>Unidad organizacional</span>
-                <select [(ngModel)]="unidadCodigo" name="unidadCodigo">
-                  @for (u of admin.unidades(); track u.id) {
-                    <option [value]="u.codigo">{{ u.sigla || u.codigo }} — {{ u.nombre }}</option>
-                  }
-                </select>
-              </label>
-
-              <label>
-                <span>Nombre del Centro Interno</span>
-                <input type="text" [(ngModel)]="nombre" name="nombre" placeholder="Ej. Centro Interno de Ingeniería Informática" required />
-              </label>
-
-              <div class="row-2">
-                <label>
-                  <span>Longitud (WGS84)</span>
-                  <input type="number" step="0.00001" [(ngModel)]="lon" name="lon" class="mono" required />
-                </label>
-                <label>
-                  <span>Latitud (WGS84)</span>
-                  <input type="number" step="0.00001" [(ngModel)]="lat" name="lat" class="mono" required />
-                </label>
-              </div>
-
-              <label>
-                <span>Referencia de ubicación interna</span>
-                <input type="text" [(ngModel)]="referencia" name="referencia" placeholder="Ej. Planta baja, ala norte" />
-              </label>
-
-              <div class="row-2">
-                <label>
-                  <span>Encargado</span>
-                  <input type="text" [(ngModel)]="encargado" name="encargado" />
-                </label>
-                <label>
-                  <span>Teléfono</span>
-                  <input type="text" [(ngModel)]="telefono" name="telefono" />
-                </label>
-              </div>
-
-              <label>
-                <span>Horario de atención</span>
-                <input type="text" [(ngModel)]="horario" name="horario" />
-              </label>
-
-              <label>
-                <span>Servicios (separados por coma)</span>
-                <input type="text" [(ngModel)]="serviciosTexto" name="serviciosTexto" />
-              </label>
-
-              <button type="submit" class="btn-primary">Guardar Centro Interno</button>
-            </form>
-
-            <hr class="divider" />
-            <h2>Subir fotografía (CINT/&lt;CODIGO&gt;)</h2>
-            <form (ngSubmit)="onSubirFoto()" class="form-stack">
-              <div class="row-2">
-                <label>
-                  <span>Centro Interno</span>
-                  <select [(ngModel)]="fotoCentroCodigo" name="fotoCentroCodigo">
-                    @for (c of admin.centros(); track c.id) {
-                      <option [value]="c.codigo">{{ c.codigo }}</option>
-                    }
-                  </select>
-                </label>
-                <label>
-                  <span>Tipo</span>
-                  <select [(ngModel)]="fotoTipo" name="fotoTipo">
-                    <option value="puerta">Puerta</option>
-                    <option value="fachada">Fachada</option>
-                    <option value="interior">Interior</option>
-                    <option value="referencia">Referencia</option>
-                  </select>
-                </label>
-              </div>
-              <label>
-                <span>Archivo (JPG, PNG o WebP)</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" (change)="onFileSelected($event)" />
-              </label>
-              <button type="submit" class="btn-primary" [disabled]="!fotoArchivo">Subir fotografía</button>
-            </form>
+            </article>
+          } @empty {
+            @if (!admin.cargando()) {
+              <p>{{ busqueda() ? 'No se encontraron centros para esa búsqueda.' : 'No hay centros registrados.' }}</p>
+              @if (busqueda()) { <button class="btn-outline" (click)="busqueda.set('')">Limpiar búsqueda</button> }
+            }
           }
         </section>
+        @if (centro; as c) {
+          <section class="panel ficha">
+            <button type="button" class="btn-outline volver" (click)="cerrarCentro()">← Volver a resultados</button>
+            @if (editando && auth.autenticado()) {
+              <div class="panel-head">
+                <h2 class="titulo-ficha" tabindex="-1">{{ centroSeleccionado ? 'Centro Interno ' + centroSeleccionado : 'Registrar Centro Interno' }}</h2>
 
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Catálogo registrado</h2>
-            <span class="badge badge--neutral mono">{{ admin.centros().length }}</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Código</th>
-                  <th>Nombre</th>
-                  <th>Facultad</th>
-                  <th>Módulo</th>
-                  @if (auth.autenticado()) {
-                    <th>Acción</th>
-                  }
-                </tr>
-              </thead>
-              <tbody>
-                @for (c of admin.centros(); track c.id) {
-                  <tr>
-                    <td class="mono"><strong>{{ c.codigo }}</strong></td>
-                    <td>{{ c.nombre }}</td>
-                    <td>{{ c.facultadSigla || '—' }}</td>
-                    <td class="mono">{{ c.edificioCodigo || c.sedeCodigo }} (P{{ c.piso }})</td>
-                    @if (auth.autenticado()) {
-                      <td>
-                        <button type="button" class="btn-del" (click)="admin.eliminarCentro(c.codigo)">
-                          Eliminar
-                        </button>
-                      </td>
+              </div>
+              <form #formCentro="ngForm" (ngSubmit)="guardarCentro()" class="form-stack">
+                <div class="row-2">
+                  <label>
+                    <span>Código (A-Z, 0-9, -)</span>
+                    <input type="text" [(ngModel)]="c.codigo" [disabled]="!auth.autenticado()" [readonly]="!!centroSeleccionado" name="codigo" class="mono" required />
+                  </label>
+                  <label>
+                    <span>Piso (0 = PB)</span>
+                    <input type="number" [(ngModel)]="c.piso" [disabled]="!auth.autenticado()" name="piso" class="mono" required />
+                  </label>
+                </div>
+
+                <label>
+                  <span>Edificio / Módulo</span>
+                  <select [(ngModel)]="c.edificioCodigo" [disabled]="!auth.autenticado()" name="edificioCodigo" (ngModelChange)="onEdificioChange($event)">
+                    <option value="">Sin asignar</option>
+                    @for (e of admin.edificios(); track e.id) {
+                      <option [value]="e.codigo">{{ e.codigo }} — {{ e.nombre }}</option>
                     }
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td [attr.colspan]="auth.autenticado() ? 5 : 4" class="empty-cell">
-                      No hay Centros Internos cargados todavía en la base de datos.
-                    </td>
-                  </tr>
+                  </select>
+                </label>
+
+                <label>
+                  <span>Unidad organizacional</span>
+                  <select [(ngModel)]="c.unidadCodigo" [disabled]="!auth.autenticado()" name="unidadCodigo">
+                    <option value="">Sin asignar</option>
+                    @for (u of admin.unidades(); track u.id) {
+                      <option [value]="u.codigo">{{ u.sigla || u.codigo }} — {{ u.nombre }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label>
+                  <span>Nombre del Centro Interno</span>
+                  <input type="text" [(ngModel)]="c.nombre" [disabled]="!auth.autenticado()" name="nombre" placeholder="Ej. Centro Interno de Ingeniería Informática" required />
+                </label>
+
+                <div class="row-2">
+                  <label>
+                    <span>Longitud (WGS84)</span>
+                    <input type="number" step="any" [(ngModel)]="c.lon" [disabled]="!auth.autenticado()" name="lon" class="mono" required />
+                  </label>
+                  <label>
+                    <span>Latitud (WGS84)</span>
+                    <input type="number" step="any" [(ngModel)]="c.lat" [disabled]="!auth.autenticado()" name="lat" class="mono" required />
+                  </label>
+                </div>
+
+                <label>
+                  <span>Referencia de ubicación interna</span>
+                  <input type="text" [(ngModel)]="c.referencia" [disabled]="!auth.autenticado()" name="referencia" placeholder="Ej. Planta baja, ala norte" />
+                </label>
+
+                <div class="row-2">
+                  <label>
+                    <span>Encargado</span>
+                    <input type="text" [(ngModel)]="c.encargado" [disabled]="!auth.autenticado()" name="encargado" />
+                  </label>
+                  <label>
+                    <span>Teléfono</span>
+                    <input type="text" [(ngModel)]="c.telefono" [disabled]="!auth.autenticado()" name="telefono" />
+                  </label>
+                </div>
+
+                <label>
+                  <span>Horario de atención</span>
+                  <input type="text" [(ngModel)]="c.horario" [disabled]="!auth.autenticado()" name="horario" />
+                </label>
+
+                <label>
+                  <span>Servicios (separados por coma)</span>
+                  <input type="text" [(ngModel)]="c.serviciosTexto" [disabled]="!auth.autenticado()" name="serviciosTexto" />
+                </label>
+
+                @if (auth.autenticado()) {
+                  <button type="submit" class="btn-primary" [disabled]="formCentro.invalid">
+                    {{ centroSeleccionado ? 'Guardar cambios' : 'Registrar centro' }}
+                  </button>
                 }
-              </tbody>
-            </table>
-          </div>
-        </section>
+              </form>
+
+            } @else if (ficha; as item) {
+              <h2 class="titulo-ficha" tabindex="-1">{{ item.nombre }}</h2>
+              <div class="ubicacion-centro">
+                <span>{{ modulo(item) }} · {{ item.piso === 0 ? 'Planta baja' : item.piso < 0 ? 'Subsuelo ' + (-item.piso) : 'Piso ' + item.piso }}</span>
+                <a routerLink="/" [queryParams]="{ centro: item.codigo }">Ver en el mapa</a>
+              </div>
+              @if (item.referencia) { <p>{{ item.referencia }}</p> }
+              <app-fotos-centro [codigo]="item.codigo" [puedeSubir]="false">
+              <dl class="datos-centro">
+                <dt>Horario de atención</dt><dd>{{ item.horario || 'Sin registrar' }}</dd>
+                <dt>Teléfono</dt><dd>@if (item.telefono) { <a [href]="'tel:' + item.telefono">{{ item.telefono }}</a> } @else { Sin registrar }</dd>
+                @if (item.encargado) { <dt>Encargado</dt><dd>{{ item.encargado }}</dd> }
+                <dt>Servicios</dt><dd>{{ item.servicios.join(' · ') || 'Sin registrar' }}</dd>
+                @if (item.descripcion) { <dt>Descripción</dt><dd>{{ item.descripcion }}</dd> }
+                @if (item.facultadNombre || item.unidadNombre; as unidad) { <dt>Facultad o unidad</dt><dd>{{ unidad }}</dd> }
+              </dl>
+              </app-fotos-centro>
+              @if (auth.autenticado()) {
+                <div class="acciones">
+                  <button class="btn-outline" (click)="abrirCentro(item, true)">Editar centro</button>
+                  <button class="btn-del" (click)="eliminarCentro(item.codigo)">Eliminar</button>
+                </div>
+              }
+            }
+
+            @if (centroSeleccionado && editando && auth.autenticado()) {
+              <hr class="divider" />
+              @for (codigo of [centroSeleccionado]; track codigo) {
+                <app-fotos-centro [codigo]="codigo" [puedeSubir]="editando && auth.autenticado()" />
+              }
+            }
+          </section>
+
+        }
       </div>
     }
 

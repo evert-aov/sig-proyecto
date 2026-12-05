@@ -1,16 +1,19 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { EdificioResumen } from '../../../../core/models/sig.models';
+import { CentroInterno, EdificioResumen } from '../../../../core/models/sig.models';
 import { AdminStateFacade } from '../../../../core/state/admin-state.facade';
 import { AuthStateFacade } from '../../../../core/state/auth-state.facade';
+
+import { FotosCentroComponent } from './fotos-centro.component';
 
 type UsoEdificio = 'academico' | 'administrativo' | 'servicios' | 'deportivo' | 'mixto';
 
 @Component({
   selector: 'app-admin-page',
   standalone: true,
-  imports: [FormsModule, DecimalPipe],
+  imports: [FormsModule, DecimalPipe, RouterLink, FotosCentroComponent],
   templateUrl: './admin-page.component.html',
   styleUrl: './admin-page.component.scss',
 })
@@ -20,26 +23,75 @@ export class AdminPageComponent implements OnInit {
 
   readonly tab = signal<'centros' | 'edificios' | 'superficies' | 'qa'>('centros');
 
-  correo = 'admin@uagrm.edu.bo';
+  readonly busqueda = signal('');
+  readonly resultados = computed(() => {
+    const palabras = this.normalizar(this.busqueda()).trim().split(/\s+/);
+    return this.admin.centros().filter(c => {
+      const texto = this.normalizar([c.nombre, c.codigo, ...(c.alias ?? []), c.facultadNombre, c.facultadSigla,
+        c.edificioNombre, this.modulo(c), c.edificioCodigo].join(' '));
+      return palabras.every(palabra => texto.includes(palabra));
+    });
+  });
+  mostrarAcceso = false;
+  editando = false;
+  correo = '';
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
+
+  private normalizar(texto: string): string {
+    return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
+  modulo(c: CentroInterno): string {
+    return c.edificioCodigo?.replace(/^M(\d+)$/i, 'Módulo $1') || c.edificioNombre || c.sedeNombre || 'Ubicación sin registrar';
+  }
+
+  get ficha(): CentroInterno | undefined {
+    return this.admin.centros().find(c => c.codigo === this.centroSeleccionado);
+  }
+
+  private enfocar(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+
   password = '';
 
-  codigo = 'M236-CI-TEST';
-  nombre = '';
-  piso = 0;
-  referencia = '';
-  encargado = '';
-  telefono = '';
-  horario = 'Lun–Vie 08:30–12:30';
-  serviciosTexto = 'Orientación estudiantil, Certificados';
-  unidadCodigo = 'CI-FICCT-INF';
-  edificioCodigo = 'M236';
-  lon = -63.19555;
-  lat = -17.7762;
+  centro: ReturnType<AdminPageComponent['datosCentro']> | null = null;
+  centroSeleccionado: string | null = null;
 
-  fotoCentroCodigo = 'M236-CI-INF';
-  fotoTipo: 'fachada' | 'puerta' | 'interior' | 'referencia' = 'puerta';
-  fotoPrincipal = true;
-  fotoArchivo: File | null = null;
+  private datosCentro(c?: CentroInterno) {
+    return {
+      codigo: c?.codigo ?? '',
+      nombre: c?.nombre ?? '',
+      piso: c?.piso ?? 0,
+      referencia: c?.referencia ?? '',
+      encargado: c?.encargado ?? '',
+      telefono: c?.telefono ?? '',
+      horario: c?.horario ?? '',
+      serviciosTexto: (c?.servicios ?? []).join(', '),
+      unidadCodigo: c?.unidadCodigo ?? '',
+      edificioCodigo: c?.edificioCodigo ?? '',
+      lon: c?.lon ?? null,
+      lat: c?.lat ?? null,
+    };
+  }
+
+  abrirCentro(c?: CentroInterno, editar = false): void {
+    this.admin.limpiarMensajes();
+    this.centroSeleccionado = c?.codigo ?? null;
+    this.centro = this.datosCentro(c);
+    this.editando = !c || editar;
+    this.enfocar(".titulo-ficha");
+  }
+
+  cerrarCentro(): void {
+    const codigo = this.centroSeleccionado;
+    this.enfocar(codigo && this.resultados().some(c => c.codigo === codigo)
+      ? `[data-centro="${CSS.escape(codigo)}"]` : '#buscar-centro');
+    this.editando = false;
+    this.centroSeleccionado = null;
+    this.centro = null;
+  }
 
   // Edición descriptiva de edificio (sin modificar geometría)
   edifEditCodigo: string | null = null;
@@ -52,55 +104,54 @@ export class AdminPageComponent implements OnInit {
   edifEditAscensor = false;
   edifEditDescripcion = '';
 
-  ngOnInit(): void {
-    void this.auth.restaurarSesion();
-    void this.admin.cargarTodo();
+  async ngOnInit(): Promise<void> {
+    await this.auth.restaurarSesion();
+    await this.admin.cargarTodo(this.auth.autenticado());
   }
 
   async onLogin(): Promise<void> {
-    await this.auth.login(this.correo, this.password);
+    if (await this.auth.login(this.correo, this.password)) {
+      this.password = '';
+      this.mostrarAcceso = false;
+      await this.admin.cargarTodo();
+    }
   }
 
   onEdificioChange(codigo: string): void {
-    this.edificioCodigo = codigo;
+    if (!this.centro) return;
     const edif = this.admin.edificios().find((e) => e.codigo === codigo);
-    if (edif?.lon && edif?.lat) {
-      this.lon = Number(edif.lon.toFixed(6));
-      this.lat = Number(edif.lat.toFixed(6));
+    if (edif?.lon != null && edif.lat != null) {
+      this.centro.lon = Number(edif.lon.toFixed(6));
+      this.centro.lat = Number(edif.lat.toFixed(6));
     }
   }
 
-  async onCrearCentro(): Promise<void> {
-    const ok = await this.admin.crearCentro({
-      codigo: this.codigo,
-      nombre: this.nombre,
-      piso: Number(this.piso),
-      referencia: this.referencia || undefined,
-      encargado: this.encargado || undefined,
-      telefono: this.telefono || undefined,
-      horario: this.horario || undefined,
-      servicios: this.serviciosTexto
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      unidadCodigo: this.unidadCodigo || undefined,
-      edificioCodigo: this.edificioCodigo || undefined,
-      lon: Number(this.lon),
-      lat: Number(this.lat),
-    });
-    if (ok) {
-      this.nombre = '';
+  async guardarCentro(): Promise<void> {
+    const c = this.centro;
+    if (!c || !this.auth.autenticado() || c.lon == null || c.lat == null) return;
+    const { codigo, serviciosTexto, lon, lat, ...campos } = c;
+    const datos = {
+      ...campos, lon, lat,
+      servicios: serviciosTexto.split(',').map((s) => s.trim()).filter(Boolean),
+    };
+    if (this.centroSeleccionado) {
+      await this.admin.actualizarCentro(this.centroSeleccionado, datos);
+    } else if (await this.admin.crearCentro({ codigo, ...datos }) && this.centro === c) {
+      const creado = this.admin.centros().find((item) => item.codigo === codigo);
+      if (creado) {
+        this.centroSeleccionado = creado.codigo;
+        this.centro = this.datosCentro(creado);
+      } else {
+        this.cerrarCentro();
+      }
     }
   }
 
-  onFileSelected(ev: Event): void {
-    const input = ev.target as HTMLInputElement;
-    this.fotoArchivo = input.files?.[0] ?? null;
-  }
-
-  async onSubirFoto(): Promise<void> {
-    if (!this.fotoArchivo) return;
-    await this.admin.subirFoto(this.fotoCentroCodigo, this.fotoTipo, this.fotoPrincipal, this.fotoArchivo);
+  async eliminarCentro(codigo: string): Promise<void> {
+    await this.admin.eliminarCentro(codigo);
+    if (this.centroSeleccionado === codigo && !this.admin.centros().some((c) => c.codigo === codigo)) {
+      this.cerrarCentro();
+    }
   }
 
   seleccionarEdificioParaEditar(e: EdificioResumen): void {

@@ -221,13 +221,6 @@ export interface QaTopologica {
   }>;
 }
 
-export interface ArPuntoCercano {
-  centro: CentroInterno;
-  distanciaM: number;
-  rumboGrados: number;
-  cardinal: string;
-}
-
 export interface AuthUsuario {
   id: number;
   correo: string;

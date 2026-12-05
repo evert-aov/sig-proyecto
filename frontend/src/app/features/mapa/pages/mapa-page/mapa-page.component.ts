@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { CentroInterno } from '../../../../core/models/sig.models';
 import { GeolocationService } from '../../../../core/services/geolocation.service';
 import { MaplibreEngineService } from '../../../../core/services/maplibre-engine.service';
@@ -26,6 +27,7 @@ type TabSidebar = 'centros' | 'rutas' | 'leyenda';
   styleUrl: './mapa-page.component.scss',
 })
 export class MapaPageComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
   readonly mapaState = inject(MapaStateFacade);
   readonly rutasState = inject(RutasStateFacade);
   private readonly geo = inject(GeolocationService);
@@ -37,6 +39,10 @@ export class MapaPageComponent implements OnInit {
 
   ngOnInit(): void {
     void this.mapaState.cargarCatalogosIniciales();
+    const codigo = this.route.snapshot.queryParamMap.get('centro');
+    if (codigo) void this.mapaState.seleccionarCentro(codigo).catch(() => {
+      this.estadoUbicacion.set('No se pudo localizar el centro seleccionado.');
+    });
   }
 
   abrirTabMovil(tab: TabSidebar): void {

@@ -176,9 +176,9 @@
   }
 
   &.is-selected {
-    border-color: var(--crimson);
-    border-left-color: var(--crimson);
-    background: #fef2f2;
+    border-color: var(--blue);
+    border-left-color: var(--blue);
+    background: var(--blue-light);
   }
 
   &__top {
@@ -189,14 +189,10 @@
     margin-bottom: 0.25rem;
   }
 
-  .sigla {
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--crimson);
-  }
+  .badge { flex-shrink: 0; }
 
   &__title {
-    font-size: 0.83rem;
+    font-size: 0.95rem;
     font-weight: 600;
     color: var(--text-primary);
     margin-bottom: 0.18rem;

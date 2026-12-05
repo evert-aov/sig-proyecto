@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, input, output } from '@angular/core';
-import { MaplibreEngineService } from '../../../../core/services/maplibre-engine.service';
+import { MaplibreEngineService, VistaMapa } from '../../../../core/services/maplibre-engine.service';
 
 @Component({
   selector: 'app-mapa-visor',
@@ -13,6 +13,7 @@ export class MapaVisorComponent implements AfterViewInit, OnDestroy {
 
   readonly modo3D = input(false);
   readonly mapaBase = input<'osm' | 'satelite'>('osm');
+  readonly vistaMapa = input<VistaMapa>('completo');
   readonly seleccionandoOrigen = input(false);
   readonly estadoUbicacion = input<string | null>(null);
 
@@ -20,6 +21,7 @@ export class MapaVisorComponent implements AfterViewInit, OnDestroy {
   readonly mapaClick = output<{ lon: number; lat: number }>();
   readonly toggle3D = output<void>();
   readonly toggleMapaBase = output<void>();
+  readonly cambiarVistaMapa = output<VistaMapa>();
   readonly solicitarGps = output<void>();
   readonly centrarCampus = output<string>();
 

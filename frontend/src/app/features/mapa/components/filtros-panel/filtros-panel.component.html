@@ -72,11 +72,12 @@
       <button
         type="button"
         class="centro-card"
+        [attr.aria-pressed]="codigoSeleccionado() === c.codigo"
         [class.is-selected]="codigoSeleccionado() === c.codigo"
         (click)="seleccionarCentro.emit(c.codigo)"
       >
         <div class="centro-card__top">
-          <span class="sigla mono">{{ c.unidadSigla || c.codigo }}</span>
+          <span class="centro-card__title">{{ c.nombre }}</span>
           <span
             class="badge"
             [class.badge--ok]="c.llegadaSinEscaleras"
@@ -85,9 +86,8 @@
             {{ c.llegadaSinEscaleras ? 'Sin escaleras' : 'Con gradas' }}
           </span>
         </div>
-        <div class="centro-card__title">{{ c.nombre }}</div>
         <div class="centro-card__sub">
-          {{ c.facultadSigla || 'UAGRM' }} · {{ c.edificioCodigo || c.sedeCodigo }} ·
+          <span class="mono">{{ c.codigo }}</span> · {{ c.facultadSigla || 'UAGRM' }} · {{ c.edificioCodigo || c.sedeCodigo }} ·
           {{ c.piso === 0 ? 'Planta baja' : 'Piso ' + c.piso }}
         </div>
       </button>

@@ -25,7 +25,7 @@
         [class.is-active]="tabActiva() === 'leyenda'"
         (click)="tabActiva.set('leyenda')"
       >
-        Capas y Leyenda
+        Capas
       </button>
     </div>
 
@@ -86,12 +86,14 @@
     <app-mapa-visor
       [modo3D]="mapaState.modo3D()"
       [mapaBase]="mapaState.mapaBase()"
+      [vistaMapa]="mapaState.vistaMapa()"
       [seleccionandoOrigen]="rutasState.seleccionandoEnMapa()"
       [estadoUbicacion]="estadoUbicacion()"
       (centroClick)="onCentroClick($event)"
       (mapaClick)="onMapaClick($event)"
       (toggle3D)="mapaState.toggle3D()"
       (toggleMapaBase)="mapaState.toggleMapaBase()"
+      (cambiarVistaMapa)="mapaState.cambiarVistaMapa($event)"
       (solicitarGps)="onSolicitarGps()"
       (centrarCampus)="onCentrarCampus($event)"
     />

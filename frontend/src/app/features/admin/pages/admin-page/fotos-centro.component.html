@@ -1,0 +1,44 @@
+@if (entrada(); as foto) {
+  <section class="entrada">
+    <h3>Puerta</h3>
+    <a [href]="'/uploads/fotos/' + foto.ruta" target="_blank" rel="noopener">
+      <img [src]="'/uploads/fotos/' + foto.ruta" [alt]="foto.descripcion || 'Puerta de ' + codigo()" />
+    </a>
+  </section>
+}
+<ng-content />
+@if (grupos().length || !entrada()) { <h2>Fotografías</h2> }
+@if (detalle.error()) {
+  <p role="alert">No se pudieron cargar las fotos. <button type="button" (click)="detalle.reload()">Reintentar</button></p>
+} @else if (!detalle.hasValue()) {
+  <p role="status">Cargando fotos…</p>
+} @else {
+  @for (grupo of grupos(); track grupo.tipo) {
+    <section>
+      <h3>{{ grupo.titulo }}</h3>
+      @if (grupo.fotos.length) {
+        <div class="galeria">
+          @for (foto of grupo.fotos; track foto.id) {
+            <a [href]="'/uploads/fotos/' + foto.ruta" target="_blank" rel="noopener">
+              <img [src]="'/uploads/fotos/' + foto.ruta" loading="lazy"
+                [alt]="foto.descripcion || (grupo.titulo + ' de ' + codigo() + ', foto ' + ($index + 1))" />
+            </a>
+          }
+        </div>
+      } @else {
+        <p>Sin fotos de {{ grupo.tipo }}.</p>
+      }
+      @if (puedeSubir()) {
+        <form (submit)="$event.preventDefault(); subir(grupo.tipo, archivo)">
+          <input #archivo type="file" accept="image/jpeg,image/png,image/webp" required
+            [attr.aria-label]="'Archivo de ' + grupo.tipo" [disabled]="subiendo() === grupo.tipo" />
+          <button type="submit" [disabled]="!!subiendo() || detalle.isLoading()">
+            {{ subiendo() === grupo.tipo ? 'Subiendo…' : 'Subir ' + grupo.tipo }}
+          </button>
+        </form>
+      }
+    </section>
+  } @empty {
+    @if (!entrada()) { <p>Este centro aún no tiene fotos.</p> }
+  }
+}

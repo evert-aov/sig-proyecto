@@ -2,6 +2,25 @@
   <div #mapContainer class="visor-canvas"></div>
 
   <div class="visor-toolbar">
+    <div class="view-switch" role="group" aria-label="Tipo de vista del mapa">
+      <button
+        type="button"
+        class="view-switch__btn"
+        [class.is-active]="vistaMapa() === 'completo'"
+        (click)="cambiarVistaMapa.emit('completo')"
+      >
+        Mapa Completo
+      </button>
+      <button
+        type="button"
+        class="view-switch__btn"
+        [class.is-active]="vistaMapa() === 'uagrm'"
+        (click)="cambiarVistaMapa.emit('uagrm')"
+      >
+        Solo UAGRM
+      </button>
+    </div>
+
     <button
       type="button"
       class="tool-btn"

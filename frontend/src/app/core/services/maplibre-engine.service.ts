@@ -10,6 +10,9 @@ import {
   setWorkerUrl,
 } from 'maplibre-gl';
 import { GeoJsonFeature, GeoJsonFeatureCollection } from '../models/sig.models';
+import { UAGRM_BOUNDS, UAGRM_RECINTOS_GEOJSON } from '../data/uagrm-recintos';
+
+export type VistaMapa = 'completo' | 'uagrm';
 
 export interface VisorCallbacks {
   onCentroClick: (codigo: string) => void;
@@ -22,6 +25,8 @@ export class MaplibreEngineService {
   private map: MapLibreMap | null = null;
   private edificioPopup: Popup | null = null;
   private modo3D = false;
+  private vistaMapa: VistaMapa = 'completo';
+  private mapaBaseActual: 'osm' | 'satelite' = 'osm';
   private mapaCargado = false;
   private readonly fuentesPendientes = new Map<string, GeoJsonFeatureCollection>();
 
@@ -51,6 +56,12 @@ export class MaplibreEngineService {
         },
       },
       layers: [
+        {
+          id: 'uagrm-fondo',
+          type: 'background',
+          layout: { visibility: 'none' },
+          paint: { 'background-color': '#e8edf3' },
+        },
         {
           id: 'base-osm',
           type: 'raster',
@@ -86,6 +97,7 @@ export class MaplibreEngineService {
     map.on('load', () => {
       this.registrarFuentesYCapas(callbacks);
       this.mapaCargado = true;
+      this.aplicarVistaMapaInterno(false);
       for (const [nombre, fc] of this.fuentesPendientes.entries()) {
         const src = map.getSource(nombre) as GeoJSONSource | undefined;
         src?.setData(fc as never);
@@ -145,6 +157,37 @@ export class MaplibreEngineService {
         this.map.addSource(id, { type: 'geojson', data: emptyFc as never });
       }
     }
+
+    // 0. Recintos UAGRM (solo visibles en vista "Solo UAGRM")
+    if (!this.map.getSource('uagrm-recintos')) {
+      this.map.addSource('uagrm-recintos', {
+        type: 'geojson',
+        data: UAGRM_RECINTOS_GEOJSON as never,
+      });
+    }
+
+    this.map.addLayer({
+      id: 'uagrm-recintos-fill',
+      type: 'fill',
+      source: 'uagrm-recintos',
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-color': '#f7faf2',
+        'fill-opacity': 1,
+      },
+    });
+
+    this.map.addLayer({
+      id: 'uagrm-recintos-line',
+      type: 'line',
+      source: 'uagrm-recintos',
+      layout: { visibility: 'none' },
+      paint: {
+        'line-color': '#64748b',
+        'line-width': 1.8,
+        'line-dasharray': [4, 2],
+      },
+    });
 
     // 1. Sedes
     this.map.addLayer({
@@ -216,7 +259,7 @@ export class MaplibreEngineService {
         'text-font': ['Noto Sans Bold'],
       },
       paint: {
-        'text-color': '#0f172a',
+        'text-color': '#526274',
         'text-halo-color': '#ffffff',
         'text-halo-width': 1.5,
       },
@@ -229,8 +272,8 @@ export class MaplibreEngineService {
       source: 'vias',
       filter: ['==', ['get', 'accesible'], true],
       paint: {
-        'line-color': '#a0522d',
-        'line-width': 3,
+        'line-color': '#937b69',
+        'line-width': 1.5,
       },
     });
 
@@ -240,8 +283,8 @@ export class MaplibreEngineService {
       source: 'vias',
       filter: ['==', ['get', 'accesible'], false],
       paint: {
-        'line-color': '#444c56',
-        'line-width': 3,
+        'line-color': '#707780',
+        'line-width': 1.75,
         'line-dasharray': [2, 2],
       },
     });
@@ -317,17 +360,17 @@ export class MaplibreEngineService {
       },
     });
 
-    // 8b. Centro Interno seleccionado (halo ámbar + pin central)
+    // 8b. Centro Interno seleccionado (halo azul + pin central)
     this.map.addLayer({
       id: 'centro-seleccionado-halo',
       type: 'circle',
       source: 'centro-seleccionado',
       paint: {
         'circle-radius': 18,
-        'circle-color': '#f59e0b',
+        'circle-color': '#175da8',
         'circle-opacity': 0.35,
         'circle-stroke-width': 2.5,
-        'circle-stroke-color': '#d97706',
+        'circle-stroke-color': '#ffffff',
       },
     });
 
@@ -337,7 +380,7 @@ export class MaplibreEngineService {
       source: 'centro-seleccionado',
       paint: {
         'circle-radius': 9,
-        'circle-color': '#b91c1c',
+        'circle-color': '#175da8',
         'circle-stroke-width': 3,
         'circle-stroke-color': '#ffffff',
       },
@@ -478,12 +521,47 @@ export class MaplibreEngineService {
   }
 
   cambiarMapaBase(tipo: 'osm' | 'satelite'): void {
-    if (!this.map) return;
+    this.mapaBaseActual = tipo;
+    if (!this.map || this.vistaMapa === 'uagrm') return;
     if (this.map.getLayer('base-osm')) {
       this.map.setLayoutProperty('base-osm', 'visibility', tipo === 'osm' ? 'visible' : 'none');
     }
     if (this.map.getLayer('base-satelite')) {
       this.map.setLayoutProperty('base-satelite', 'visibility', tipo === 'satelite' ? 'visible' : 'none');
+    }
+  }
+
+  cambiarVistaMapa(vista: VistaMapa): void {
+    this.vistaMapa = vista;
+    if (!this.map || !this.mapaCargado) return;
+    this.aplicarVistaMapaInterno(true);
+  }
+
+  private aplicarVistaMapaInterno(animarCamara: boolean): void {
+    if (!this.map) return;
+    const soloU = this.vistaMapa === 'uagrm';
+
+    const setVis = (id: string, visible: boolean): void => {
+      if (this.map?.getLayer(id)) {
+        this.map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+      }
+    };
+
+    setVis('uagrm-fondo', soloU);
+    setVis('uagrm-recintos-fill', soloU);
+    setVis('uagrm-recintos-line', soloU);
+    setVis('base-osm', !soloU && this.mapaBaseActual === 'osm');
+    setVis('base-satelite', !soloU && this.mapaBaseActual === 'satelite');
+
+    if (soloU) {
+      this.map.setMaxBounds(UAGRM_BOUNDS);
+      this.map.setMinZoom(15.2);
+      if (animarCamara) {
+        this.map.fitBounds(UAGRM_BOUNDS, { padding: 24, duration: 700, maxZoom: 16.5 });
+      }
+    } else {
+      this.map.setMaxBounds(null);
+      this.map.setMinZoom(0);
     }
   }
 

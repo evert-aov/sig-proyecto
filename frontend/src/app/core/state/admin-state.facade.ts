@@ -26,9 +26,13 @@ export class AdminStateFacade {
   readonly mensajeOk = signal<string | null>(null);
   readonly mensajeError = signal<string | null>(null);
 
-  async cargarTodo(): Promise<void> {
+  async cargarTodo(incluirGestion = true): Promise<void> {
     this.cargando.set(true);
     try {
+      if (!incluirGestion) {
+        this.centros.set(await firstValueFrom(this.api.listarCentrosInternos()));
+        return;
+      }
       const [centros, edificios, unidades, sedes, resumen, qa] = await Promise.all([
         firstValueFrom(this.api.listarCentrosInternos()),
         firstValueFrom(this.api.obtenerEdificios()),
@@ -43,6 +47,8 @@ export class AdminStateFacade {
       this.sedes.set(sedes);
       this.resumenEspacial.set(resumen);
       this.qaTopologica.set(qa);
+    } catch (err: unknown) {
+      this.mensajeError.set(this.extraerError(err));
     } finally {
       this.cargando.set(false);
     }
@@ -58,6 +64,18 @@ export class AdminStateFacade {
     } catch (err: unknown) {
       this.mensajeError.set(this.extraerError(err));
       return false;
+    }
+  }
+
+  async actualizarCentro(codigo: string, datos: Partial<CrearCentroPayload>): Promise<void> {
+    this.limpiarMensajes();
+    try {
+      const actualizado = await firstValueFrom(this.api.actualizarCentroInterno(codigo, datos));
+      this.centros.update((centros) => centros.map((c) => c.codigo === codigo ? actualizado : c));
+      this.mensajeOk.set(`Centro Interno ${codigo} actualizado correctamente.`);
+      await this.cargarTodo();
+    } catch (err: unknown) {
+      this.mensajeError.set(this.extraerError(err));
     }
   }
 

@@ -7,7 +7,7 @@
   padding: 0 1rem;
   background: var(--navy);
   color: #f8fafc;
-  border-bottom: 2px solid var(--crimson);
+  border-bottom: 1px solid var(--navy-soft);
   flex-shrink: 0;
 
   &__brand {
@@ -22,7 +22,7 @@
   &__mark {
     width: 20px;
     height: 20px;
-    color: #fca5a5;
+    color: #c4dff8;
     flex-shrink: 0;
   }
 
@@ -54,6 +54,7 @@
     a {
       display: inline-flex;
       align-items: center;
+      min-height: 44px;
       gap: 0.38rem;
       color: #cbd5e1;
       text-decoration: none;
@@ -76,7 +77,7 @@
       }
 
       &.is-active {
-        background: var(--crimson);
+        background: var(--blue);
         color: #ffffff;
       }
     }

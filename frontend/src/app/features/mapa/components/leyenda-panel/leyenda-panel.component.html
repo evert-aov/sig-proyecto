@@ -14,16 +14,16 @@
     }
   </div>
 
-  <h3>Catálogo de simbología (v_leyenda)</h3>
-  <div class="leyenda-items">
-    @for (item of leyenda(); track item.capa + '-' + item.codigo) {
-      <div class="leyenda-item">
-        <span class="dot" [style.background]="item.color"></span>
-        <div>
-          <strong>{{ item.nombre }}</strong>
-          <small>{{ item.capa }} · {{ item.categoria }}</small>
+  <h3>Símbolos del mapa</h3>
+  @for (grupo of grupos(); track grupo[0]) {
+    <section class="leyenda-items">
+      <h4>{{ grupo[0] }}</h4>
+      @for (item of grupo[1]; track item.capa + '-' + item.codigo) {
+        <div class="leyenda-item">
+          <span class="dot" [style.background]="item.color"></span>
+          <span>{{ item.nombre }}</span>
         </div>
-      </div>
-    }
-  </div>
+      }
+    </section>
+  }
 </section>

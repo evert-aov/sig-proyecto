@@ -5,11 +5,12 @@
 }
 
 :root {
-  --navy: #13233a;
+  --navy: #18324a;
   --navy-soft: #1d3354;
-  --crimson: #b91c1c;
-  --crimson-hover: #991b1b;
-  --blue: #1d4ed8;
+  --crimson: #b32632;
+  --crimson-hover: #92202a;
+  --blue: #175da8;
+  --blue-light: #edf5fc;
   --bg-page: #f4f6f8;
   --surface: #ffffff;
   --surface-alt: #f8fafc;
@@ -35,8 +36,8 @@ body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg-page);
   color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -52,6 +53,11 @@ select,
 textarea {
   min-width: 0;
   max-width: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .mono {
