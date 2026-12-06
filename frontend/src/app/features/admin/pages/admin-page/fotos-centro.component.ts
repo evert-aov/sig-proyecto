@@ -3,9 +3,12 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { SigApiService } from '../../../../core/api/sig-api.service';
 import { FotoResumen } from '../../../../core/models/sig.models';
 import { AdminStateFacade } from '../../../../core/state/admin-state.facade';
+import { CamaraCapturaComponent } from './camara-captura.component';
 
 @Component({
   selector: 'app-fotos-centro',
+  standalone: true,
+  imports: [CamaraCapturaComponent],
   templateUrl: './fotos-centro.component.html',
   styleUrl: './fotos-centro.component.scss',
 })
@@ -34,13 +37,11 @@ export class FotosCentroComponent {
     })).filter(grupo => this.puedeSubir() || grupo.fotos.length > 0);
   });
 
-  async subir(tipo: FotoResumen['tipo'], inputArchivo: HTMLInputElement): Promise<void> {
-    const archivo = inputArchivo.files?.[0];
+  async subirArchivo(tipo: FotoResumen['tipo'], archivo: File): Promise<void> {
     if (!archivo || !this.puedeSubir() || this.subiendo()) return;
     this.subiendo.set(tipo);
     try {
-      if (await this.admin.subirFoto(this.codigo(), tipo, true, archivo)) {
-        inputArchivo.value = '';
+      if (await this.admin.subirFoto(this.codigo(), tipo, tipo === 'puerta', archivo)) {
         this.detalle.reload();
       }
     } finally {

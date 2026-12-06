@@ -1,23 +1,49 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { CentroInterno, EdificioResumen } from '../../../../core/models/sig.models';
+import { CentroInterno, EdificioResumen, FotoResumen } from '../../../../core/models/sig.models';
 import { AdminStateFacade } from '../../../../core/state/admin-state.facade';
 import { AuthStateFacade } from '../../../../core/state/auth-state.facade';
 
+import { CamaraCapturaComponent } from './camara-captura.component';
 import { FotosCentroComponent } from './fotos-centro.component';
+import { UbicacionPickerComponent } from './ubicacion-picker.component';
 
 type UsoEdificio = 'academico' | 'administrativo' | 'servicios' | 'deportivo' | 'mixto';
+
+interface FotoPendiente {
+  id: number;
+  tipo: FotoResumen['tipo'];
+  archivo: File;
+  previewUrl: string;
+}
 
 @Component({
   selector: 'app-admin-page',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, RouterLink, FotosCentroComponent],
+  imports: [
+    FormsModule,
+    DecimalPipe,
+    RouterLink,
+    FotosCentroComponent,
+    UbicacionPickerComponent,
+    CamaraCapturaComponent,
+  ],
   templateUrl: './admin-page.component.html',
   styleUrl: './admin-page.component.scss',
 })
-export class AdminPageComponent implements OnInit {
+export class AdminPageComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthStateFacade);
   readonly admin = inject(AdminStateFacade);
 
@@ -58,6 +84,10 @@ export class AdminPageComponent implements OnInit {
 
   centro: ReturnType<AdminPageComponent['datosCentro']> | null = null;
   centroSeleccionado: string | null = null;
+  tipoFotoPendiente: FotoResumen['tipo'] = 'puerta';
+  readonly fotosPendientes = signal<FotoPendiente[]>([]);
+  readonly guardandoCentro = signal(false);
+  private nextFotoPendienteId = 1;
 
   private datosCentro(c?: CentroInterno) {
     return {
@@ -78,6 +108,7 @@ export class AdminPageComponent implements OnInit {
 
   abrirCentro(c?: CentroInterno, editar = false): void {
     this.admin.limpiarMensajes();
+    this.limpiarFotosPendientes();
     this.centroSeleccionado = c?.codigo ?? null;
     this.centro = this.datosCentro(c);
     this.editando = !c || editar;
@@ -85,12 +116,60 @@ export class AdminPageComponent implements OnInit {
   }
 
   cerrarCentro(): void {
+    this.limpiarFotosPendientes();
     const codigo = this.centroSeleccionado;
     this.enfocar(codigo && this.resultados().some(c => c.codigo === codigo)
       ? `[data-centro="${CSS.escape(codigo)}"]` : '#buscar-centro');
     this.editando = false;
     this.centroSeleccionado = null;
     this.centro = null;
+  }
+
+  ngOnDestroy(): void {
+    this.limpiarFotosPendientes();
+  }
+
+  onCoordenadasPicker(coords: { lon: number; lat: number }): void {
+    if (!this.centro) return;
+    this.centro.lon = coords.lon;
+    this.centro.lat = coords.lat;
+  }
+
+  centrarEnEdificioSeleccionado(): void {
+    if (!this.centro?.edificioCodigo) return;
+    const edif = this.admin.edificios().find((e) => e.codigo === this.centro?.edificioCodigo);
+    if (edif?.lon != null && edif.lat != null) {
+      this.centro.lon = Number(edif.lon.toFixed(6));
+      this.centro.lat = Number(edif.lat.toFixed(6));
+    }
+  }
+
+  agregarFotoPendiente(archivo: File): void {
+    const previewUrl = URL.createObjectURL(archivo);
+    this.fotosPendientes.update((lista) => [
+      ...lista,
+      {
+        id: this.nextFotoPendienteId++,
+        tipo: this.tipoFotoPendiente,
+        archivo,
+        previewUrl,
+      },
+    ]);
+  }
+
+  quitarFotoPendiente(id: number): void {
+    const objetivo = this.fotosPendientes().find((f) => f.id === id);
+    if (objetivo) {
+      URL.revokeObjectURL(objetivo.previewUrl);
+    }
+    this.fotosPendientes.update((lista) => lista.filter((f) => f.id !== id));
+  }
+
+  private limpiarFotosPendientes(): void {
+    for (const foto of this.fotosPendientes()) {
+      URL.revokeObjectURL(foto.previewUrl);
+    }
+    this.fotosPendientes.set([]);
   }
 
   // Edición descriptiva de edificio (sin modificar geometría)
@@ -127,6 +206,8 @@ export class AdminPageComponent implements OnInit {
 
   onEdificioChange(codigo: string): void {
     if (!this.centro) return;
+    // Solo autocompletar coordenadas si todavía no se capturó GPS ni punto en mapa
+    if (this.centro.lon != null && this.centro.lat != null) return;
     const edif = this.admin.edificios().find((e) => e.codigo === codigo);
     if (edif?.lon != null && edif.lat != null) {
       this.centro.lon = Number(edif.lon.toFixed(6));
@@ -136,22 +217,66 @@ export class AdminPageComponent implements OnInit {
 
   async guardarCentro(): Promise<void> {
     const c = this.centro;
-    if (!c || !this.auth.autenticado() || c.lon == null || c.lat == null) return;
-    const { codigo, serviciosTexto, lon, lat, ...campos } = c;
+    if (!c || !this.auth.autenticado() || c.lon == null || c.lat == null || this.guardandoCentro()) {
+      return;
+    }
+
+    const codigoNormalizado = c.codigo.trim().toUpperCase().replace(/\s+/g, '-');
+    c.codigo = codigoNormalizado;
+
+    const { serviciosTexto, lon, lat, ...campos } = c;
     const datos = {
-      ...campos, lon, lat,
+      ...campos,
+      lon,
+      lat,
       servicios: serviciosTexto.split(',').map((s) => s.trim()).filter(Boolean),
     };
-    if (this.centroSeleccionado) {
-      await this.admin.actualizarCentro(this.centroSeleccionado, datos);
-    } else if (await this.admin.crearCentro({ codigo, ...datos }) && this.centro === c) {
-      const creado = this.admin.centros().find((item) => item.codigo === codigo);
-      if (creado) {
-        this.centroSeleccionado = creado.codigo;
-        this.centro = this.datosCentro(creado);
-      } else {
-        this.cerrarCentro();
+
+    this.guardandoCentro.set(true);
+    try {
+      if (this.centroSeleccionado) {
+        const { codigo: _codigo, ...datosEdicion } = datos;
+        await this.admin.actualizarCentro(this.centroSeleccionado, datosEdicion);
+        return;
       }
+
+      const fotosPorSubir = [...this.fotosPendientes()];
+      if ((await this.admin.crearCentro(datos)) && this.centro === c) {
+        let subidasOk = 0;
+        let principalAsignada = false;
+        for (const f of fotosPorSubir) {
+          const esPrincipal = !principalAsignada && (f.tipo === 'puerta' || fotosPorSubir.length === 1);
+          const ok = await this.admin.subirFoto(
+            codigoNormalizado,
+            f.tipo,
+            esPrincipal,
+            f.archivo,
+            false,
+          );
+          if (ok) {
+            subidasOk++;
+            if (esPrincipal) principalAsignada = true;
+          }
+        }
+
+        if (fotosPorSubir.length > 0) {
+          await this.admin.cargarTodo();
+          this.admin.mensajeOk.set(
+            `Centro Interno ${codigoNormalizado} registrado con ${subidasOk} de ${fotosPorSubir.length} foto(s).`,
+          );
+        }
+
+        this.limpiarFotosPendientes();
+        const creado = this.admin.centros().find((item) => item.codigo === codigoNormalizado);
+        if (creado) {
+          this.centroSeleccionado = creado.codigo;
+          this.centro = this.datosCentro(creado);
+        } else {
+          this.cerrarCentro();
+        }
+      }
+    } finally {
+      this.guardandoCentro.set(false);
     }
   }
 

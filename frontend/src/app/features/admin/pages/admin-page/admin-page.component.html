@@ -98,7 +98,16 @@
                 <div class="row-2">
                   <label>
                     <span>Código (A-Z, 0-9, -)</span>
-                    <input type="text" [(ngModel)]="c.codigo" [disabled]="!auth.autenticado()" [readonly]="!!centroSeleccionado" name="codigo" class="mono" required />
+                    <input
+                      type="text"
+                      [(ngModel)]="c.codigo"
+                      [disabled]="!auth.autenticado()"
+                      [readonly]="!!centroSeleccionado"
+                      name="codigo"
+                      class="mono"
+                      placeholder="Ej. M236-CI-NUEVO"
+                      required
+                    />
                   </label>
                   <label>
                     <span>Piso (0 = PB)</span>
@@ -130,6 +139,22 @@
                   <span>Nombre del Centro Interno</span>
                   <input type="text" [(ngModel)]="c.nombre" [disabled]="!auth.autenticado()" name="nombre" placeholder="Ej. Centro Interno de Ingeniería Informática" required />
                 </label>
+
+                <div class="campo-bloque">
+                  <div class="campo-bloque__head">
+                    <span>Ubicación en campo (GPS o mapa · WGS 84)</span>
+                    @if (c.edificioCodigo) {
+                      <button type="button" class="btn-link" (click)="centrarEnEdificioSeleccionado()">
+                        Usar centro del edificio
+                      </button>
+                    }
+                  </div>
+                  <app-ubicacion-picker
+                    [lon]="c.lon"
+                    [lat]="c.lat"
+                    (coordenadasChange)="onCoordenadasPicker($event)"
+                  />
+                </div>
 
                 <div class="row-2">
                   <label>
@@ -168,9 +193,51 @@
                   <input type="text" [(ngModel)]="c.serviciosTexto" [disabled]="!auth.autenticado()" name="serviciosTexto" />
                 </label>
 
+                @if (!centroSeleccionado) {
+                  <div class="campo-bloque">
+                    <div class="campo-bloque__head">
+                      <span>Fotografías de campo (cámara o galería)</span>
+                      <select [(ngModel)]="tipoFotoPendiente" name="tipoFotoPendiente" class="select-compact" aria-label="Tipo de fotografía">
+                        <option value="puerta">Tipo: Puerta (principal)</option>
+                        <option value="fachada">Tipo: Fachada</option>
+                        <option value="interior">Tipo: Interior</option>
+                        <option value="referencia">Tipo: Referencia</option>
+                      </select>
+                    </div>
+                    <app-camara-captura
+                      [etiqueta]="tipoFotoPendiente"
+                      [deshabilitado]="guardandoCentro()"
+                      (fotoCapturada)="agregarFotoPendiente($event)"
+                    />
+
+                    @if (fotosPendientes().length > 0) {
+                      <div class="fotos-pendientes">
+                        @for (foto of fotosPendientes(); track foto.id) {
+                          <div class="foto-pendiente">
+                            <img [src]="foto.previewUrl" [alt]="'Vista previa ' + foto.tipo" />
+                            <span class="foto-pendiente__tag">{{ foto.tipo }}</span>
+                            <button
+                              type="button"
+                              class="foto-pendiente__del"
+                              (click)="quitarFotoPendiente(foto.id)"
+                              aria-label="Quitar fotografía"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+
                 @if (auth.autenticado()) {
-                  <button type="submit" class="btn-primary" [disabled]="formCentro.invalid">
-                    {{ centroSeleccionado ? 'Guardar cambios' : 'Registrar centro' }}
+                  <button type="submit" class="btn-primary" [disabled]="formCentro.invalid || guardandoCentro()">
+                    @if (guardandoCentro()) {
+                      Guardando y subiendo fotos…
+                    } @else {
+                      {{ centroSeleccionado ? 'Guardar cambios' : 'Registrar centro' }}
+                    }
                   </button>
                 }
               </form>

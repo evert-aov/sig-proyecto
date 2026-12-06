@@ -47,7 +47,7 @@ export class FotosController {
   })
   @UseInterceptors(
     FileInterceptor('archivo', {
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: 10 * 1024 * 1024 },
     }),
   )
   @ApiOperation({ summary: 'Subir foto de un Centro Interno bajo ruta CINT/<CODIGO>/<archivo> (requiere JWT)' })

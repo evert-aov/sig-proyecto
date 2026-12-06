@@ -1,0 +1,34 @@
+<div class="picker">
+  <div class="picker__toolbar">
+    <button
+      type="button"
+      class="picker__gps-btn"
+      [disabled]="capturandoGps()"
+      (click)="usarMiGps()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+        <circle cx="12" cy="12" r="7" />
+      </svg>
+      <span>{{ capturandoGps() ? 'Obteniendo GPS…' : 'Usar mi ubicación GPS' }}</span>
+    </button>
+
+    <button type="button" class="picker__base-btn" (click)="alternarMapaBase()">
+      {{ mapaBase() === 'osm' ? 'Vista Satélite' : 'Vista Mapa' }}
+    </button>
+  </div>
+
+  <div class="picker__map" #mapHost aria-label="Mapa para seleccionar ubicación del Centro Interno"></div>
+
+  <p class="picker__hint">
+    Toca el mapa o arrastra el pin morado para fijar la ubicación exacta (WGS 84).
+  </p>
+
+  @if (estadoGps()) {
+    <p class="picker__status picker__status--ok" role="status">{{ estadoGps() }}</p>
+  }
+  @if (errorGps()) {
+    <p class="picker__status picker__status--err" role="alert">{{ errorGps() }}</p>
+  }
+</div>

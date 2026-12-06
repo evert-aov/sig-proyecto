@@ -29,13 +29,17 @@
         <p>Sin fotos de {{ grupo.tipo }}.</p>
       }
       @if (puedeSubir()) {
-        <form (submit)="$event.preventDefault(); subir(grupo.tipo, archivo)">
-          <input #archivo type="file" accept="image/jpeg,image/png,image/webp" required
-            [attr.aria-label]="'Archivo de ' + grupo.tipo" [disabled]="subiendo() === grupo.tipo" />
-          <button type="submit" [disabled]="!!subiendo() || detalle.isLoading()">
-            {{ subiendo() === grupo.tipo ? 'Subiendo…' : 'Subir ' + grupo.tipo }}
-          </button>
-        </form>
+        <div class="subida-camara">
+          @if (subiendo() === grupo.tipo) {
+            <p role="status">Subiendo foto de {{ grupo.tipo }}…</p>
+          } @else {
+            <app-camara-captura
+              [etiqueta]="grupo.tipo"
+              [deshabilitado]="!!subiendo() || detalle.isLoading()"
+              (fotoCapturada)="subirArchivo(grupo.tipo, $event)"
+            />
+          }
+        </div>
       }
     </section>
   } @empty {

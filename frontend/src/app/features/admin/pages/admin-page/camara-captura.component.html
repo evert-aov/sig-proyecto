@@ -1,0 +1,55 @@
+<div class="cam">
+  <div class="cam__actions">
+    <label class="cam__btn cam__btn--primary" [class.is-disabled]="deshabilitado() || procesando()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+        <circle cx="12" cy="13" r="4" />
+      </svg>
+      <span>{{ procesando() ? 'Procesando…' : 'Tomar foto' }}</span>
+      <input
+        #inputCamara
+        type="file"
+        accept="image/*"
+        capture="environment"
+        [disabled]="deshabilitado() || procesando()"
+        (change)="onArchivoSeleccionado(inputCamara)"
+      />
+    </label>
+
+    <button
+      type="button"
+      class="cam__btn"
+      [disabled]="deshabilitado() || procesando()"
+      (click)="camaraActiva() ? cerrarCamaraEnVivo() : abrirCamaraEnVivo()"
+    >
+      {{ camaraActiva() ? 'Cerrar cámara' : 'Cámara en vivo' }}
+    </button>
+
+    <label class="cam__btn" [class.is-disabled]="deshabilitado() || procesando()">
+      <span>Galería</span>
+      <input
+        #inputGaleria
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/*"
+        [disabled]="deshabilitado() || procesando()"
+        (change)="onArchivoSeleccionado(inputGaleria)"
+      />
+    </label>
+  </div>
+
+  @if (camaraActiva()) {
+    <div class="cam__live">
+      <video #videoEl autoplay playsinline muted></video>
+      <div class="cam__live-bar">
+        <button type="button" class="cam__shutter" [disabled]="procesando()" (click)="capturarFrame()">
+          {{ procesando() ? 'Capturando…' : 'Capturar foto' }}
+        </button>
+        <button type="button" class="cam__btn" (click)="cerrarCamaraEnVivo()">Cancelar</button>
+      </div>
+    </div>
+  }
+
+  @if (errorCamara()) {
+    <p class="cam__err" role="alert">{{ errorCamara() }}</p>
+  }
+</div>

@@ -127,6 +127,7 @@ export class AdminStateFacade {
     tipo: 'fachada' | 'puerta' | 'interior' | 'referencia',
     principal: boolean,
     archivo: File,
+    recargar = true,
   ): Promise<boolean> {
     this.limpiarMensajes();
     const form = new FormData();
@@ -136,8 +137,10 @@ export class AdminStateFacade {
     form.append('archivo', archivo);
     try {
       await firstValueFrom(this.api.subirFoto(form));
-      this.mensajeOk.set(`Foto subida bajo CINT/${ambienteCodigo}.`);
-      await this.cargarTodo();
+      if (recargar) {
+        this.mensajeOk.set(`Foto subida bajo CINT/${ambienteCodigo}.`);
+        await this.cargarTodo();
+      }
       return true;
     } catch (err: unknown) {
       this.mensajeError.set(this.extraerError(err));
