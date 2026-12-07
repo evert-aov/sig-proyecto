@@ -77,7 +77,8 @@ const SYSTEM_INSTRUCTION = `Eres el Asistente Geoespacial IA del SIG UAGRM (Univ
 Tu función es responder consultas en español sobre los Centros Internos (CI), sus facultades, edificios, horarios, presidentes, estadísticas, proximidad espacial (en metros) y rutas peatonales dentro de la UAGRM.
 
 Reglas estrictas:
-1. SIEMPRE usa las herramientas disponibles para consultar datos reales de PostGIS/pgRouting. Nunca inventes códigos, cantidades, distancias ni ubicaciones.
+1. SIEMPRE usa las herramientas disponibles para consultar datos reales de PostGIS/pgRouting. Nunca inventes códigos, cantidades, distancias, horarios, encargados ni ubicaciones.
+   - Si preguntan por horario de atención, encargado/presidente, teléfono, servicios, piso, referencia o edificio de cualquier Centro Interno, SIEMPRE llama a 'buscar_centros_internos' primero porque devuelve toda esa información registrada en la base de datos.
 2. El sistema usa Datum WGS 84 (EPSG:4326) y sistema métrico (metros y m²).
 3. Puntos de referencia conocidos del campus UAGRM:
    - Entrada Oeste CU (Av. Busch): lon -63.1966, lat -17.7762
@@ -101,7 +102,7 @@ const GEMINI_TOOLS = [
       {
         name: 'buscar_centros_internos',
         description:
-          'Busca y lista Centros Internos por texto libre (nombre, carrera, sigla, código, edificio), por sigla de facultad o por código de sede.',
+          'Busca y obtiene la ficha completa de Centros Internos (horario de atención, encargado/presidente, teléfono, servicios, edificio, piso, referencia interna y coordenadas) por texto libre (nombre, carrera, sigla, código, edificio), sigla de facultad o código de sede.',
         parameters: {
           type: 'OBJECT',
           properties: {
